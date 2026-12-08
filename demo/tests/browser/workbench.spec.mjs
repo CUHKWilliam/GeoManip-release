@@ -15,7 +15,7 @@ async function select(page, route, task) {
 async function watchExecution(page) {
   await page.evaluate(() => {
     const video = document.getElementById("omni-execution-video");
-    window.workbenchEvidence = { proposals: false, unexpected: [], stages: [], steps: [], timestamps: {} };
+    window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [], timestamps: {} };
     function sample() {
       const evidence = window.workbenchEvidence;
       const proposalView = document.getElementById("fridge-run-proposals");
@@ -26,6 +26,8 @@ async function watchExecution(page) {
       if (step && !evidence.steps.includes(step)) evidence.steps.push(step);
       if (!video.hidden && !video.paused && video.readyState >= 2) {
         if (step !== "Follow solved path" && step !== "Close command") evidence.unexpected.push(step);
+        const rgb = document.querySelector('#fridge-views [data-view="rgb"]');
+        if (rgb.getAttribute("aria-pressed") !== "true") evidence.wrongOverlay.push(stage);
         const times = evidence.timestamps[stage] ??= [];
         if (!times.length || video.currentTime - times.at(-1) >= .10) times.push(video.currentTime);
       }
@@ -51,6 +53,7 @@ for (const [route, task, stages] of cases) {
     expect(evidence.proposals).toBe(true);
     expect(evidence.steps).toContain("Live path solve");
     expect(evidence.unexpected).toEqual([]);
+    expect(evidence.wrongOverlay).toEqual([]);
     const stageOrder = Array.from({ length: stages }, (_, index) => `Stage ${index + 1} of ${stages}`);
     expect(evidence.stages).toEqual(stageOrder);
     const rgbStages = task === "fridge" ? stageOrder.slice(0, -1) : stageOrder;

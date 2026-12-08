@@ -163,6 +163,8 @@ export function showFridgeExecutionFrame(frame) {
 
 const rgbPlayer = createRgbPlayer(executionVideo, {
   onStart() {
+    view = "rgb";
+    ++revision;
     showOverlayMode(true);
     showDescription("RGB reference · executing path", "");
   },
