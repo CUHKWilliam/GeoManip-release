@@ -63,3 +63,16 @@ The original OmniGibson scene configs and cached task programs are absent from t
 | Cut carrot | 4 stages passed | `configs/og_scene_file_carrot.json` | `vlm_query/carrot-6/` |
 
 The fridge runner also references `configs/config_fridge.yaml`. The other three reference `configs/config.yaml`.
+
+## Native RGB recording
+
+`./run.sh metaworld --record` ran all six trials from a clean checkout of `ef58f6d`. The videos decoded as H.264 at 960 × 720 and 30 fps. For each trial, decoded frames, measured trace frames, and native control steps had the same count. The trace success flags matched the success-step indices in the native metrics.
+
+| Trial | Decoded frames |
+| --- | ---: |
+| Shelf placement | 221 |
+| Button press, top-down | 132 |
+| Button press, side | 143 |
+| Handle press | 174 |
+| Assembly | 227 |
+| Basketball | 280 |
