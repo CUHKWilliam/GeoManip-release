@@ -6,7 +6,12 @@ GeoManip formulates manipulation tasks as geometric relations between object par
 
 ## Quick start
 
-Run these commands from the repository root.
+Check out the release branch, then run the commands below from its root.
+
+```sh
+git clone --branch release/geomanip-demo https://github.com/CUHKWilliam/GeoManip-release.git
+cd GeoManip-release
+```
 
 | Command | Result |
 | --- | --- |
@@ -35,4 +40,4 @@ The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses
 
 The [reproduction guide](reproduction/README.md) covers six verified native Meta-World trials through `metaworld_experiment/cached_runner.py` and the offline SAM and asset builders. The browser workbench solves the task geometry with reconstructed OmniGibson fixtures and captured Meta-World geometry. Native OmniGibson replay requires the original task scene definitions and generated caches.
 
-See the [source and asset notices](NOTICE.md) for attribution and redistribution terms.
+See the [verification report](demo/docs/verification.md) for per-task results and the [source and asset notices](NOTICE.md) for attribution and redistribution terms.
