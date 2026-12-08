@@ -1,0 +1,115 @@
+{
+  "fixture": {
+    "id": "pen",
+    "start": [
+      0.18,
+      0.19,
+      0.53,
+      0,
+      0,
+      0,
+      1
+    ],
+    "fixed": {
+      "pen grasp": [
+        0.23,
+        0.13,
+        0.3
+      ],
+      "lift target": [
+        0.23,
+        0.13,
+        0.57
+      ],
+      "cup opening": [
+        0.48,
+        0.24,
+        0.39
+      ],
+      "cup normal": [
+        0,
+        0,
+        1
+      ]
+    },
+    "local": {
+      "gripper center": [
+        0,
+        0,
+        0
+      ],
+      "gripper tip": [
+        0,
+        -0.073,
+        0
+      ],
+      "pen tip": [
+        -0.12,
+        0,
+        0
+      ]
+    },
+    "directions": {
+      "gripper approach": [
+        0,
+        -1,
+        0
+      ],
+      "pen axis": [
+        1,
+        0,
+        0
+      ]
+    }
+  },
+  "costs": [
+    [
+      {
+        "name": "stage_1_subgoal_constraint1",
+        "title": "Center the gripper over the pen",
+        "source": "def stage_1_subgoal_constraint1():\n    \"\"\"Center the gripper over the pen.\"\"\"\n    part = get_point_cloud(\"gripper center\")\n    target = get_point_cloud(\"pen grasp\")\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = (1 + get_point_cloud(\"gripper approach\")[2]) ** 2\n    return position_cost + orientation_cost",
+        "seed": [
+          90,
+          0,
+          0
+        ]
+      }
+    ],
+    [
+      {
+        "name": "stage_2_subgoal_constraint1",
+        "title": "Lift until the pen axis is perpendicular to the cup opening",
+        "source": "def stage_2_subgoal_constraint1():\n    \"\"\"Lift until the pen axis is perpendicular to the cup opening.\"\"\"\n    part = get_point_cloud(\"gripper center\")\n    target = get_point_cloud(\"lift target\")\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    pen_axis = get_point_cloud(\"pen axis\")\n    opening_normal = get_point_cloud(\"cup normal\")\n    # The pen axis must be perpendicular to the cup-opening plane.\n    perpendicularity_cost = np.linalg.norm(pen_axis - opening_normal) ** 2\n    return position_cost + perpendicularity_cost",
+        "seed": [
+          90,
+          -90,
+          0
+        ]
+      }
+    ],
+    [
+      {
+        "name": "stage_3_subgoal_constraint1",
+        "title": "Center the tip above the cup while keeping the pen perpendicular",
+        "source": "def stage_3_subgoal_constraint1():\n    \"\"\"Center the tip above the cup while keeping the pen perpendicular.\"\"\"\n    part = get_point_cloud(\"pen tip\")\n    target = get_point_cloud(\"cup opening\") + [0, 0, 0.06]\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    pen_axis = get_point_cloud(\"pen axis\")\n    opening_normal = get_point_cloud(\"cup normal\")\n    # The pen axis must be perpendicular to the cup-opening plane.\n    perpendicularity_cost = np.linalg.norm(pen_axis - opening_normal) ** 2\n    return position_cost + perpendicularity_cost",
+        "seed": [
+          90,
+          -90,
+          0
+        ]
+      }
+    ],
+    [
+      {
+        "name": "stage_4_subgoal_constraint1",
+        "title": "Insert along the cup normal while keeping the pen perpendicular",
+        "source": "def stage_4_subgoal_constraint1():\n    \"\"\"Insert along the cup normal while keeping the pen perpendicular.\"\"\"\n    part = get_point_cloud(\"pen tip\")\n    target = get_point_cloud(\"cup opening\") + [0, 0, -0.1]\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    pen_axis = get_point_cloud(\"pen axis\")\n    opening_normal = get_point_cloud(\"cup normal\")\n    # The pen axis must be perpendicular to the cup-opening plane.\n    perpendicularity_cost = np.linalg.norm(pen_axis - opening_normal) ** 2\n    return position_cost + perpendicularity_cost",
+        "seed": [
+          90,
+          -90,
+          0
+        ]
+      }
+    ]
+  ]
+}

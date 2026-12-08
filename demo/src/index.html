@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1116">
+  <meta name="description" content="Explore GeoManip and replay measured geometric manipulation in Meta-World.">
+  <title>GeoManip · Demo Studio</title>
+  <link rel="icon" type="image/png" href="assets/mark.png">
+  <link rel="stylesheet" href="styles/site.css">
+  <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
+  <script type="module" src="app/main.js"></script>
+  <link rel="stylesheet" href="styles/workbench.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="wordmark" href="#top" aria-label="GeoManip home"><span class="brand-mark" aria-hidden="true"></span>GeoManip</a>
+    <nav aria-label="Main">
+      <a href="#omnigibson">OmniGibson</a><a href="#studio">Meta-World</a><a href="#method">Method</a>
+    </nav>
+    <a class="header-code" href="https://github.com/CUHKWilliam/GeoManip-release">Source code</a>
+  </header>
+
+  <main id="top">
+    <section class="hero layout" aria-labelledby="title">
+      <div class="hero-copy">
+        <p class="eyebrow">Robot manipulation research</p>
+        <h1 id="title">Geo<span>Manip</span></h1>
+        <p class="hero-subtitle">Geometric constraints as a general interface for robot manipulation</p>
+        <p class="authors">Weiliang Tang, Jia-Hui Pan, Yun-Hui Liu, Masayoshi Tomizuka, Li Erran Li, Chi-Wing Fu, Mingyu Ding</p>
+        <div class="hero-links">
+          <a class="button primary" href="#omnigibson">Explore OmniGibson</a>
+          <a class="button secondary" href="https://arxiv.org/abs/2501.09783">Read the paper</a>
+        </div>
+      </div>
+      <figure class="hero-figure">
+        <img src="assets/shelf-place.webp" decoding="async" alt="Sawyer places a blue cube on a shelf">
+        <figcaption><span>Shelf placement</span></figcaption>
+      </figure>
+    </section>
+
+    <section class="section layout" id="omnigibson" aria-labelledby="omni-title">
+      <div class="section-heading">
+        <p class="eyebrow">OmniGibson · Original paper demonstrations</p>
+        <h2 id="omni-title">Geometry in action</h2>
+        <p>Inspect the parts, cost functions, and solver output for a selected stage alongside its RGB reference frame.</p>
+      </div>
+      <a id="omni-open" href="#omnigibson" hidden>Open the OmniGibson workbench</a>
+      <div id="omni-host"><div id="simulation-workbench">
+      <p id="workbench-loading" role="status" hidden></p>
+      <div class="omni-task-controls"><div class="omni-picker" id="omni-picker" role="group" aria-label="OmniGibson task"></div><button type="button" id="fridge-trace-play" class="stage-replay" hidden>Run</button></div>
+      <div class="stage-strip" id="omni-stages" role="group" aria-label="OmniGibson stages"></div>
+      <div class="paired-stage omni-grid">
+        <div class="omni-evidence">
+          <div class="omni-visuals">
+            <figure class="omni-movie paired-video" id="omni-rgb-viewer">
+              <div class="inspect-actions fridge-views" id="fridge-views" role="group" aria-label="RGB and segmentation overlays" hidden>
+                <button type="button" data-view="rgb">RGB</button>
+                <button type="button" data-view="crop">Object crop</button>
+                <button type="button" data-view="candidates">SAM + prompt</button>
+                <button type="button" data-view="masks">Part masks</button>
+                <button type="button" data-view="hinge">Hinge axis</button>
+              </div>
+              <div class="omni-rgb-media">
+                <img id="omni-rgb-frame" width="480" height="480" decoding="async" alt="" hidden>
+                <video id="omni-execution-video" muted playsinline preload="none" aria-label="RGB synced with waypoint execution" hidden></video>
+                <canvas width="480" height="480" id="fridge-part-frame" aria-hidden="true" hidden></canvas>
+                <ol class="fridge-run-proposals" id="fridge-run-proposals" aria-label="SAM proposal comparison" hidden></ol>
+              </div>
+              <section id="fridge-candidates" class="fridge-candidates" aria-label="SAM candidates and VLM prompts" hidden>
+                <label class="omni-target"><span id="fridge-candidate-label">SAM candidate</span> <select id="fridge-candidate-picker"></select></label>
+                <div class="candidate-pair" id="fridge-candidate-pair" hidden>
+                  <div><span>RGB + red highlight</span><span>Binary mask</span></div>
+                  <img id="fridge-candidate-image" decoding="async" alt="">
+                </div>
+                <p class="candidate-note" id="fridge-candidate-note"></p>
+                <ol class="candidate-prompts">
+                  <li><strong>Prompt 1 · Choose a mask</strong><p>Identify the red region in each pair and return the image index and geometry that can recover the hinge. The fridge example picks the door’s right edge because the handle is on the left.</p></li>
+                  <li><strong>Prompt 2 · Write the part program</strong><p>Use the chosen binary mask as input to <code>segment_object(mask)</code>. Extract the rightmost foreground pixel in each row.</p><button class="stage-replay" id="fridge-selected-hinge" type="button">Show hinge on RGB</button></li>
+                </ol>
+                <details class="candidate-source" id="fridge-candidate-source" hidden>
+                  <summary>Released Python · build pairs and query the VLM</summary>
+                  <pre id="fridge-candidate-code"></pre>
+                </details>
+              </section>
+              <figcaption><span id="omni-frame-label">Original RGB</span><span id="omni-frame-time"></span></figcaption>
+              <div class="fridge-part-info" id="fridge-parts" hidden>
+                <div id="fridge-mask-legend" class="fridge-legend"></div>
+                <p id="fridge-mask-detail" aria-live="polite"></p>
+                <a id="fridge-mask-source">View source</a>
+              </div>
+            </figure>
+          </div>
+          <section id="fridge-optimizer-view" class="fridge-optimizer-view" aria-label="3D path optimizer" hidden>
+            <div class="fridge-part-heading"><h4>3D path and execution</h4><span>Drag to orbit · scroll to zoom</span><button id="fridge-view-reset" class="stage-replay" type="button">Reset view</button></div>
+            <div id="fridge-path-viewport" class="fridge-path-viewport"><p id="fridge-3d-message">Loading 3D view…</p></div>
+            <div class="path-legend"><span class="legend-joint">Hinge</span><span class="legend-pen-axis" data-pen-legend hidden>Pen axis</span><span class="legend-opening-normal" data-pen-legend hidden>Cup-opening normal</span><span class="legend-trial">Candidate path</span><span class="legend-planned">Planned waypoints</span><span class="legend-resolved">Waypoints reached</span></div>
+            <div id="fridge-execution" class="fridge-execution" hidden>
+              <span id="fridge-execution-step"></span>
+              <progress id="fridge-execution-progress" aria-label="Path waypoints reached" max="1" value="0"></progress>
+            </div>
+            <div id="fridge-path-review" class="path-review" hidden>
+              <label class="omni-adjust"><span>Review this run</span><input id="fridge-path-trial" type="range" min="0" max="0" value="0"><output id="fridge-path-iteration"></output></label>
+              <button id="fridge-path-solved" class="stage-replay" type="button">Show solved path</button>
+            </div>
+          </section>
+          <p id="fridge-path-note" class="source-label" hidden>Live solve on example cabinet geometry. The 3D execution follows this run’s waypoints at illustrative speeds. <a href="https://github.com/fetchrobotics/fetch_ros/tree/d22b98f6c21577895f4d2e3a8bd54e329083732b/fetch_description">Fetch Robotics’ gripper meshes</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>).</p>
+          <section class="fridge-constraints" id="fridge-constraints" aria-label="Geometric constraints" hidden></section>
+        </div>
+        <div class="omni-description">
+          <span class="inspection-kicker" id="omni-stage-time"></span>
+          <h3 id="omni-task"></h3>
+          <p id="omni-instruction"></p>
+          <div class="relation-card">
+            <div id="omni-parts" class="part-chips"></div>
+            <p id="omni-relation"></p>
+          </div>
+          <section class="fridge-trace" id="fridge-trace" aria-labelledby="fridge-trace-title" hidden>
+            <div class="fridge-part-heading"><h4 id="fridge-trace-title">Stage analysis</h4></div>
+            <label class="omni-target" for="fridge-target-angle">Example door target <select id="fridge-target-angle"><option value="45">45°</option><option value="55">55°</option><option value="60" selected>60°</option><option value="65">65°</option><option value="70">70°</option></select></label>
+            <ol id="fridge-trace-steps" aria-label="Analysis progress"></ol>
+            <output id="fridge-trace-status" class="console-result" aria-live="polite">Run the stage to follow each Python operation and its geometry.</output>
+            <div id="fridge-trace-output" hidden>
+              <div class="code-head"><span id="fridge-trace-source">Python</span><a id="fridge-trace-link">View source</a></div>
+              <div class="trace-block-heading"><strong id="fridge-trace-block"></strong><span id="fridge-trace-range"></span></div>
+              <pre id="fridge-trace-code" aria-label="Python trace with active code block"></pre>
+            </div>
+          </section>
+          <details class="example-code omni-stage-source" id="omni-stage-source">
+            <summary>Stage source code</summary>
+            <div class="code-head"><label class="visually-hidden" for="omni-source-select">Code for this stage</label><select id="omni-source-select"></select><a id="omni-source-link">View source</a></div>
+            <p class="source-label" id="omni-source-kind"></p>
+            <pre><code id="omni-code"></code></pre>
+          </details>
+        </div>
+      </div>
+      <p id="omni-record-note" class="provenance">Stage boundaries follow the published RGB footage. The release includes the shared runner, geometry parser and prompt examples. It references separate per-task scene files and generated constraint caches for these four tasks.</p>
+      <div class="resource-links"><a href="https://arxiv.org/html/2501.09783v1">Paper protocol</a><a id="workbench-runner" href="https://github.com/CUHKWilliam/GeoManip-release/tree/develop/omnigibson_experiment">Released runner</a></div>
+      </div></div>
+    </section>
+
+    <section class="section layout" id="studio" aria-labelledby="studio-title">
+      <div class="section-heading">
+        <p class="eyebrow">Meta-World · MuJoCo</p>
+        <h2 id="studio-title">Manipulation studio</h2>
+        <p>Select any stage to see its RGB frames, part geometry, constraint program and solve or gripper action together.</p>
+      </div>
+      <a id="meta-open" href="#studio">Open the Meta-World workbench</a>
+      <div id="meta-host"></div>
+    </section>
+
+    <section class="section layout method" id="method" aria-labelledby="method-title">
+      <div class="section-heading">
+        <p class="eyebrow">How it works</p>
+        <h2 id="method-title">Language becomes geometry.</h2>
+        <p>GeoManip represents a task as geometric relations between the robot and the relevant parts of objects.</p>
+      </div>
+      <div class="method-grid">
+        <article><span class="method-glyph glyph-plan" aria-hidden="true"></span><h3>Specify constraints</h3><p>A vision-language model breaks the instruction into stages and specifies the spatial relations for each one.</p></article>
+        <article><span class="method-glyph glyph-cloud" aria-hidden="true"></span><h3>Ground the parts</h3><p>The geometry parser selects and processes part masks, then uses depth to express the parts in 3D.</p></article>
+        <article><span class="method-glyph glyph-solve" aria-hidden="true"></span><h3>Solve and execute</h3><p>Numerical optimization turns each stage’s constraints into gripper motion that can be executed by the robot.</p></article>
+      </div>
+    </section>
+
+    <section class="layout paper" id="paper" aria-labelledby="paper-title">
+      <div><p class="eyebrow">Research paper</p><h2 id="paper-title">GeoManip</h2><p>Geometric Constraints as General Interfaces for Robot Manipulation</p></div>
+      <div class="paper-links"><a class="button secondary" href="https://arxiv.org/abs/2501.09783">arXiv</a><a class="button secondary" href="https://geoconstraintmanip.github.io/">Original project</a></div>
+    </section>
+  </main>
+
+  <footer class="layout"><a href="#top">GeoManip</a><span>Simulation demo studio</span></footer>
+</body>
+</html>

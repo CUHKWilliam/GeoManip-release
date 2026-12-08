@@ -1,0 +1,13 @@
+Cython==0.29.37
+gym==0.23.1
+imageio==2.38.0
+imageio-ffmpeg==0.6.0
+mujoco-py==2.1.2.14
+numba==0.62.1
+numpy==1.26.4
+opencv-python-headless==4.11.0.86
+patchelf==0.19.3.0
+PyYAML==6.0.4
+scipy==1.13.1
+setuptools==80.9.0
+tqdm==4.70.1

@@ -1,0 +1,2 @@
+# Unified diff context carries the original files' whitespace.
+reproduction/metaworld/replay.patch whitespace=-blank-at-eol

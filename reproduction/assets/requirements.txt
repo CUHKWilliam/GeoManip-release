@@ -1,0 +1,4 @@
+numpy==2.0.2
+opencv-python-headless==4.11.0.86
+Pillow==11.3.0
+PyYAML==6.0.2

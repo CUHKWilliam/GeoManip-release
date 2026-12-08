@@ -1,0 +1,38 @@
+cff-version: 1.2.0
+message: Cite the paper when using the GeoManip workbench.
+title: GeoManip
+authors:
+  - family-names: Tang
+    given-names: Weiliang
+  - family-names: Pan
+    given-names: Jia-Hui
+  - family-names: Liu
+    given-names: Yun-Hui
+  - family-names: Tomizuka
+    given-names: Masayoshi
+  - family-names: Li
+    given-names: Erran Li
+  - family-names: Fu
+    given-names: Chi-Wing
+  - family-names: Ding
+    given-names: Mingyu
+url: https://geoconstraintmanip.github.io/
+preferred-citation:
+  type: article
+  title: "GeoManip: Geometric Constraints as General Interfaces for Robot Manipulation"
+  authors:
+    - family-names: Tang
+      given-names: Weiliang
+    - family-names: Pan
+      given-names: Jia-Hui
+    - family-names: Liu
+      given-names: Yun-Hui
+    - family-names: Tomizuka
+      given-names: Masayoshi
+    - family-names: Li
+      given-names: Erran Li
+    - family-names: Fu
+      given-names: Chi-Wing
+    - family-names: Ding
+      given-names: Mingyu
+  url: https://arxiv.org/abs/2501.09783

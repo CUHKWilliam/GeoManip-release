@@ -1,0 +1,42 @@
+{
+  "release": "34e5c859534bbf93e777f73483e99416ee559566",
+  "case": "handle_press_corner_0",
+  "environment": "handle-press-v2-goal-observable",
+  "seed": 0,
+  "planning_camera": "corner",
+  "record_camera": "corner",
+  "program_sha256": {
+    "stage_1_subgoal_constraints.txt": "6618fb751da510f570a6bb57348fd94ab0510ca897573c3c883c216a8ec7968f",
+    "stage_2_subgoal_constraints.txt": "9463c37b0cc2c23dd9e98d865b86d6a08f792e2800424f5d3d832172ab55bef5",
+    "stage_3_subgoal_constraints.txt": "47c9c42543ef5c4f204961d7775667c0d21352f5175cf0d6d4e0c383b9a86d68"
+  },
+  "perception": "MuJoCo instance masks and depth",
+  "constraints": "published cached VLM stage programs",
+  "initial_hand_xyz_m": [
+    0.034902985289413824,
+    0.7303581828617103,
+    0.25560565184861084
+  ],
+  "control_dt_s": 0.0125,
+  "control_steps": 174,
+  "video_frames": 174,
+  "success_steps": [
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111,
+    112,
+    113,
+    114,
+    115
+  ],
+  "success_ever": true,
+  "success_at_last_step": false,
+  "executor_return_success": false,
+  "horizon_exceeded": false,
+  "final_object_to_target_m": 0.04836969942302769,
+  "video": "rollout.mp4"
+}

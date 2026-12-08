@@ -1,0 +1,86 @@
+import { expect, test } from "@playwright/test";
+
+const cases = [
+  ["#omnigibson", "fridge", 4], ["#omnigibson", "pen", 4], ["#omnigibson", "typing", 4],
+  ["#omnigibson", "carrot", 4], ["#studio", "shelf-place", 3], ["#studio", "button-top", 4],
+  ["#studio", "button-side", 4], ["#studio", "handle-press", 3],
+];
+
+async function select(page, route, task) {
+  await page.goto(route || "#omnigibson");
+  await page.locator(`#omni-picker button[data-id="${task}"]`).click();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+}
+
+async function watchExecution(page) {
+  await page.evaluate(() => {
+    const video = document.getElementById("omni-execution-video");
+    window.workbenchEvidence = { proposals: false, unexpected: [], steps: [], timestamps: {} };
+    function sample() {
+      const evidence = window.workbenchEvidence;
+      const proposalView = document.getElementById("fridge-run-proposals");
+      evidence.proposals ||= !proposalView.hidden && proposalView.childElementCount === 9;
+      const step = document.querySelector("#fridge-trace-steps [aria-current]")?.textContent;
+      if (step && !evidence.steps.includes(step)) evidence.steps.push(step);
+      if (!video.hidden && !video.paused && video.readyState >= 2) {
+        if (step !== "Follow solved path" && step !== "Close command") evidence.unexpected.push(step);
+        const stage = document.getElementById("omni-stage-time").textContent;
+        const times = evidence.timestamps[stage] ??= [];
+        if (!times.length || video.currentTime - times.at(-1) >= .10) times.push(video.currentTime);
+      }
+      requestAnimationFrame(sample);
+    }
+    requestAnimationFrame(sample);
+  });
+}
+
+for (const [route, task, stages] of cases) {
+  test(`${task} completes its ${stages} stages with synchronized RGB`, async ({ page }) => {
+    const errors = [];
+    page.on("pageerror", error => errors.push(error.message));
+    await select(page, route, task);
+    await expect(page.locator("#omni-execution-video")).not.toHaveAttribute("controls", "");
+    if (task === "fridge") await page.locator("#fridge-target-angle").selectOption("65");
+    await watchExecution(page);
+    await page.getByRole("button", { name: "Run", exact: true }).click();
+    await expect(page.locator("#fridge-trace-status")).toContainText(`Completed ${stages} stages.`, { timeout: 57_000 });
+    await expect(page.locator("#omni-stage-time")).toHaveText(`Stage ${stages} of ${stages}`);
+    await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+    const evidence = await page.evaluate(() => window.workbenchEvidence);
+    expect(evidence.proposals).toBe(true);
+    expect(evidence.steps).toContain("Live path solve");
+    expect(evidence.unexpected).toEqual([]);
+    expect(Object.values(evidence.timestamps).some(times => times.length >= 3)).toBe(true);
+    if (task === "fridge") {
+      expect(evidence.timestamps["Stage 3 of 4"][0]).toBeGreaterThanOrEqual(2.74);
+      expect(evidence.timestamps["Stage 3 of 4"].at(-1)).toBeGreaterThan(3.75);
+    }
+    if (task === "pen") {
+      await expect(page.locator("#fridge-constraints")).toContainText("Pen axis ⟂ cup-opening plane");
+      await expect(page.getByText("Cup-opening normal", { exact: true })).toBeVisible();
+      await page.locator("#omni-stage-source summary").click();
+      await expect(page.locator("#omni-code")).toContainText("perpendicularity_cost");
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test("task switching clears a pending run and restores the fridge candidate picker", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await select(page, "#omnigibson", "fridge");
+  const candidates = page.locator('#fridge-views [data-view="candidates"]');
+  await candidates.click();
+  await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(9);
+  await page.locator('#omni-picker button[data-id="pen"]').click();
+  await expect(page.locator("#omni-task")).toHaveText("Locate and grasp the pen");
+  await candidates.click();
+  await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(18);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.locator("#fridge-run-proposals")).toBeVisible();
+  await page.locator('#omni-picker button[data-id="fridge"]').click();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await candidates.click();
+  await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(9);
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBe(0);
+});

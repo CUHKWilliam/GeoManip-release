@@ -1,0 +1,125 @@
+{
+  "fixture": {
+    "id": "carrot",
+    "start": [
+      0.18,
+      0.16,
+      0.55,
+      0,
+      0,
+      0,
+      1
+    ],
+    "fixed": {
+      "knife handle": [
+        0.39,
+        0.12,
+        0.3
+      ],
+      "lift target": [
+        0.43,
+        0.21,
+        0.51
+      ],
+      "carrot axis": [
+        1,
+        0,
+        0
+      ],
+      "table normal": [
+        0,
+        0,
+        1
+      ],
+      "cut point": [
+        0.37,
+        0.31,
+        0.321
+      ]
+    },
+    "local": {
+      "gripper center": [
+        0,
+        0,
+        0
+      ],
+      "gripper tip": [
+        0,
+        -0.073,
+        0
+      ],
+      "cutting edge": [
+        -0.12,
+        -0.035,
+        0
+      ]
+    },
+    "directions": {
+      "gripper approach": [
+        0,
+        -1,
+        0
+      ],
+      "blade axis": [
+        1,
+        0,
+        0
+      ],
+      "blade normal": [
+        0,
+        0,
+        1
+      ]
+    }
+  },
+  "costs": [
+    [
+      {
+        "name": "stage_1_subgoal_constraint1",
+        "title": "Approach the knife handle",
+        "source": "def stage_1_subgoal_constraint1():\n    \"\"\"Approach the knife handle.\"\"\"\n    part = get_point_cloud(\"gripper center\")\n    target = get_point_cloud(\"knife handle\")\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = (1 + get_point_cloud(\"gripper approach\")[2]) ** 2\n    return position_cost + orientation_cost",
+        "seed": [
+          90,
+          0,
+          0
+        ]
+      }
+    ],
+    [
+      {
+        "name": "stage_2_subgoal_constraint1",
+        "title": "Lift the blade and orient it across the carrot",
+        "source": "def stage_2_subgoal_constraint1():\n    \"\"\"Lift the blade and orient it across the carrot.\"\"\"\n    part = get_point_cloud(\"gripper center\")\n    target = get_point_cloud(\"lift target\")\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = np.dot(get_point_cloud(\"blade axis\"), get_point_cloud(\"carrot axis\")) ** 2 + np.dot(get_point_cloud(\"blade normal\"), get_point_cloud(\"table normal\")) ** 2\n    return position_cost + orientation_cost",
+        "seed": [
+          90,
+          0,
+          90
+        ]
+      }
+    ],
+    [
+      {
+        "name": "stage_3_subgoal_constraint1",
+        "title": "Center the upright blade over the carrot",
+        "source": "def stage_3_subgoal_constraint1():\n    \"\"\"Center the upright blade over the carrot.\"\"\"\n    part = get_point_cloud(\"cutting edge\")\n    target = get_point_cloud(\"cut point\") + [0, 0, 0.09]\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = np.dot(get_point_cloud(\"blade axis\"), get_point_cloud(\"carrot axis\")) ** 2 + np.dot(get_point_cloud(\"blade normal\"), get_point_cloud(\"table normal\")) ** 2\n    return position_cost + orientation_cost",
+        "seed": [
+          90,
+          0,
+          90
+        ]
+      }
+    ],
+    [
+      {
+        "name": "stage_4_subgoal_constraint1",
+        "title": "Lower the blade to the cut point",
+        "source": "def stage_4_subgoal_constraint1():\n    \"\"\"Lower the blade to the cut point.\"\"\"\n    part = get_point_cloud(\"cutting edge\")\n    target = get_point_cloud(\"cut point\")\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = np.dot(get_point_cloud(\"blade axis\"), get_point_cloud(\"carrot axis\")) ** 2 + np.dot(get_point_cloud(\"blade normal\"), get_point_cloud(\"table normal\")) ** 2\n    return position_cost + orientation_cost",
+        "seed": [
+          90,
+          0,
+          90
+        ]
+      }
+    ]
+  ]
+}

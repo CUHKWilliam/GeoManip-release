@@ -1,0 +1,379 @@
+{
+  "task": {
+    "title": "Task setup and generator inputs",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 77,
+    "provenance": "Released implementation",
+    "source": "    def perform_task(self, instruction, task_dir=None, hint=\"\"):\n        self.task_dir = task_dir\n        self.env.reset()\n        cam_obs = self.env.get_cam_obs()\n        rgb = cam_obs[self.cam_id]['rgb']\n        # ====================================================================================\n        # 1. Task decompositions, flow control generation and geometric constraint generation\n        # ====================================================================================\n        object_to_segment = self.constraint_generator.task_decomposition_and_geometric_constraint_generation(rgb, instruction, task_dir=task_dir, hint=hint)\n\n        # ====================================================================================\n        # 2. Geometry Parser\n        # ====================================================================================\n        self.env.register_geometry(object_to_segment, task_dir)\n        self.register_moving_part_names(grasp=False)\n\n        # ====================================================================================\n        # 3. Cost function generation\n        # ====================================================================================\n        fns_dict = {\n            \"get_point_cloud\": get_point_cloud,\n            \"grasp\": grasp_all_candidates,\n            \"release\": release,\n            \"env\": self.env,\n            \"np\": np,\n            \"mask_to_pc\": mask_to_pc,\n        }\n        self.constraint_fns, self.constraint_fns_code = self.constraint_generator.cost_fns_generation(fns_dict, task_dir=task_dir)\n\n        # ====================================================================================\n        # 4. Execution\n        # ====================================================================================\n        self.execute()"
+  },
+  "generator": {
+    "title": "Generate or load the stage functions",
+    "file": "constraint_generation.py",
+    "line": 211,
+    "provenance": "Released implementation",
+    "source": "    def cost_fns_generation(self, fns_dict, task_dir=None):\n        prompt = self.build_prompt_cost_functions()\n        self.query_history.append(prompt)\n        output_geom_consts_file = os.path.join(task_dir, \"output_geometric_constraints.txt\")\n\n        if not os.path.exists(output_geom_consts_file):\n            # stream back the response\n            stream = query_vlm_model(self.client, self.vlm_model, self.query_history, self.temperature, self.top_p, stream=True)\n            output = \"\"\n            start = time.time()\n            for chunk in stream:\n                print(f'[{time.time()-start:.2f}s] Querying OpenAI API...', end='\\r')\n                if chunk.choices[0].delta.content is not None:\n                    output += chunk.choices[0].delta.content\n            print(f'[{time.time()-start:.2f}s] Querying OpenAI API...Done')\n            self.query_history.append(\n                {\"role\": \"system\", \"content\": \"{}\".format(output)}\n            )\n            self.query_history.append(output)\n            # save raw output\n            with open(output_geom_consts_file, 'w') as f:\n                f.write(output)\n        else:\n            with open(output_geom_consts_file, \"r\") as f:\n                output = f.read()\n        parse_and_save_cost_fns(output, self.task_dir)\n        constraint_fns = dict()\n        constraint_fns_code = dict()\n        for stage in range(1, self.program_info['num_stage'] + 1):  # stage starts with 1\n            stage_dict = dict()\n            stage_dict_code = dict()\n            for constraint_type in ['subgoal', 'path']:\n                load_path = os.path.join(task_dir, f'stage_{stage}_{constraint_type}_constraints.txt')\n                if not os.path.exists(load_path):\n                    func, code = [], []\n                else:\n                    ret = load_functions_from_txt(load_path, fns_dict, return_code=True) \n                    func, code = ret['func'], ret[\"code\"]\n                ## merge the target constraints and the sub-goal constraint\n                stage_dict[constraint_type] = func\n                stage_dict_code[constraint_type] = code\n                if constraint_type == \"path\":\n                    for func in stage_dict[constraint_type]:\n                        self.path_constraint_state[str(func)] = 0 # set inactivate\n            self.constraint_fns[stage] = stage_dict\n            self.constraint_fns_code[stage] = stage_dict_code\n        return constraint_fns, constraint_fns_code"
+  },
+  "save": {
+    "title": "Parse and save stage functions",
+    "file": "constraint_generation.py",
+    "line": 20,
+    "provenance": "Released implementation",
+    "source": "def parse_and_save_cost_fns(output, save_dir):\n        # parse into function blocks\n        lines = output.split(\"\\n\")\n        functions = dict()\n        meta_data = {}\n        max_stage = -1\n        objects_to_segment = []\n        for i, line in enumerate(lines):\n            if line.strip().startswith(\"def\"):\n                start = i\n                name = line.split(\"(\")[0].split(\"def \")[1]\n                stage = int(name.split(\"_\")[1])\n                if stage > max_stage:\n                    max_stage = stage\n            if line.strip().startswith(\"return\"):\n                end = i\n                functions[name] = lines[start:end+1]\n            if \"get_point_cloud\" in line:\n                obj = line.split(\"\\\"\")[1]\n                objects_to_segment.append(obj)\n            if \"grasp(\\\"\" in line:\n                obj = line.split(\"\\\"\")[1]\n                if obj.strip() != \"\":\n                    objects_to_segment.append(obj)\n        # organize them based on hierarchy in function names\n        groupings = dict()\n        for name in functions:\n            parts = name.split(\"_\")[:-1]  # last one is the constraint idx\n            key = \"_\".join(parts)\n            if key not in groupings:\n                groupings[key] = []\n            groupings[key].append(name)\n        # save them into files\n        for key in groupings:\n            with open(os.path.join(save_dir, f\"{key}_constraints.txt\"), \"w\") as f:\n                for name in groupings[key]:\n                    f.write(\"\\n\".join(functions[name]) + \"\\n\\n\")\n        print(f\"Constraints saved to {save_dir}\")"
+  },
+  "grasp": {
+    "title": "Generate GPD candidates from the part cloud",
+    "file": "utils.py",
+    "line": 672,
+    "provenance": "Released implementation",
+    "source": "def grasp_all_candidates(name):\n    env = ENV\n    if name == \"\":\n        return {\n            \"subgoal_poses\": env.get_ee_pose()[None, ...],\n        }\n    \n    import open3d as o3d\n    part_to_pts_dict = copy.deepcopy(env.get_part_to_pts_dict()[-1])\n    segm_pts_3d = part_to_pts_dict[name]\n    rgbs = env.last_cam_obs[1]['rgb']\n    pts_3d = env.last_cam_obs[1]['points']\n    pcd_debug = o3d.geometry.PointCloud()\n    pcd_debug.points = o3d.utility.Vector3dVector(pts_3d.reshape(-1, 3))\n    pcd_debug.colors = o3d.utility.Vector3dVector(rgbs.reshape(-1, 3) / 255.)\n\n    pcs_mean = segm_pts_3d.mean(0)\n    segm_pts_3d -= pcs_mean\n    \n    pcd = o3d.geometry.PointCloud()\n    pcd.points = o3d.utility.Vector3dVector(segm_pts_3d)\n    pcd.colors = o3d.utility.Vector3dVector(np.ones((segm_pts_3d.shape[0], 3)))\n    o3d.io.write_point_cloud(\"tmp.pcd\", pcd)\n    pcd.points = o3d.utility.Vector3dVector(segm_pts_3d + pcs_mean)\n    o3d.io.write_point_cloud(\"tmp.ply\", pcd)\n    import subprocess\n    grasp_cfg_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), \"../gpd/cfg/eigen_params.cfg\")\n    grasp_bin_path = \"detect_grasps\"\n    output = subprocess.check_output(['{}'.format(grasp_bin_path), '{}'.format(grasp_cfg_path), \"tmp.pcd\"])\n    app_strs = str(output).split(\"Approach\")[1:]\n    approaches = []\n    for app_str in app_strs:\n        app_str = app_str.strip().split(':')[1].strip()\n        app_vec =  app_str.split(\"\\\\n\")\n        app_vec = np.array([float(app_vec[0]), float(app_vec[1]), float(app_vec[2])])\n        approaches.append(app_vec)\n    approaches = np.stack(approaches, axis=0)\n    pos_str = app_strs[-1]\n    pos_strs = pos_str.split(\"Position\")[1:]\n    positions = []\n    for pos_str in pos_strs:\n        pos_str = pos_str.strip().split(':')[1].strip()\n        pos_vec =  pos_str.split(\"\\\\n\")\n        pos_vec = np.array([float(pos_vec[0]), float(pos_vec[1]), float(pos_vec[2])])\n        positions.append(pos_vec)\n    positions = np.stack(positions, axis=0)\n\n    binormal_str = pos_strs[-1]\n    binormal_strs = binormal_str.split(\"Binormal\")[1:]\n    binormals = []\n    for binormal_str in binormal_strs:\n        binormal_str = binormal_str.strip().split(':')[1].strip()\n        binormal_vec =  binormal_str.split(\"\\\\n\")\n        binormal_vec = np.array([float(binormal_vec[0]), float(binormal_vec[1]), float(binormal_vec[2])])\n        binormals.append(binormal_vec)\n    binormals = np.stack(binormals, axis=0)\n\n    approach0 = env.APPROACH0.astype(np.float32)\n    approach0 /= np.linalg.norm(approach0)\n    binormal0 = env.BINORMAL0.astype(np.float32)\n    binormal0 /= np.linalg.norm(binormal0)\n\n    approaches = -approaches\n    starts = positions + pcs_mean + 0.03 * approaches\n    target_quats = []\n    transform_mats = []\n\n    pcd_debug = o3d.geometry.PointCloud()\n\n    for i in range(len(approaches)):\n        approach = approaches[i]\n        binormal = binormals[i]\n\n        source_points = np.stack([approach0, binormal0, np.array([0,0,0])], axis=0)\n        target_points = np.stack([approach, binormal, np.array([0,0,0])], axis=0)\n        transform_mat0 = np.identity(3)\n        transform_mat =  cv2.estimateAffine3D(source_points, target_points, force_rotation=True)[0][:3, :3]\n        transform_mats.append(transform_mat)\n        mat = transform_mat @ transform_mat0\n        target_quat = R.from_matrix(mat).as_quat()\n        target_quats.append(target_quat)\n\n    target_quats = np.stack(target_quats, axis=0)\n    target_positions = starts\n    subgoal_poses = np.concatenate([target_positions, target_quats], axis=-1)\n    return {\n        \"subgoal_poses\": subgoal_poses,\n        \"pcd_debug\": pcd_debug\n    }"
+  },
+  "grasp_score": {
+    "title": "Original grasp scorer \u00b7 geometry + scene terms",
+    "file": "utils.py",
+    "line": 823,
+    "provenance": "Released implementation",
+    "source": "def select_grasp_with_constraints(subgoal_poses, constraints, occlusion_func=None):\n    env = ENV\n    moving_part_names = env.get_moving_part_names()\n    start_pose = env.get_ee_pose()\n    part_to_pts_dict_3d_centered = _center_geometry(start_pose, env.part_to_pts_dict, moving_part_names)\n    costs = []\n    for subgoal_pose in subgoal_poses:\n        subgoal_pose_homo = T.pose2mat([subgoal_pose[:3], subgoal_pose[3:]])\n        transformed_part_to_pts_dict_3d = transform_geometry(subgoal_pose_homo, part_to_pts_dict_3d_centered, moving_part_names)\n        env.part_to_pts_dict_simulation = copy.deepcopy(transformed_part_to_pts_dict_3d)\n        video_tmp_original = env.video_tmp\n        env.video_tmp = []\n        cost = 0.\n        for constraint in constraints:\n            cost += constraint()\n        if occlusion_func is not None:\n            collision_cost = get_collision_cost(transformed_part_to_pts_dict_3d, moving_part_names, occlusion_func)\n        else:\n            collision_cost = 0.\n        approach0 = env.robot.APPROACH0\n        approach_vec = approach0 @ subgoal_pose_homo[:3, :3].T\n        # forbidden_approach_vec = np.array([1, 0, 0])\n        # if np.dot(forbidden_approach_vec, approach_vec) > 0.:\n        #     cost += 10000\n        # forbidden_approach_vec = np.array([0, 0, 1])\n        # if np.dot(forbidden_approach_vec, approach_vec) > 0.5:\n        #     cost += 10000\n\n        ## TODO: camera preferences\n        cam_vec = np.array([0, 0, 1])\n        cam_to_world_rot = env.camera.extrinsic[:3, :3]\n        cam_vec = cam_vec @ cam_to_world_rot.T\n        gripper_vec = transformed_part_to_pts_dict_3d[-1]['the gripper approach of the robot']\n        gripper_vec = gripper_vec[0] - gripper_vec[-1]\n        gripper_vec /= np.linalg.norm(gripper_vec)\n        cam_aligned = np.dot(cam_vec, gripper_vec)\n        if cam_aligned < 0:\n            cam_aligned_cost = -cam_aligned\n        else:\n            cam_aligned_cost = 0.\n        cost += 50 * cam_aligned_cost\n        ## end TODO\n        \n        cost += 100 * collision_cost\n        env.part_to_pts_dict_simulation = None\n        env.video_tmp = video_tmp_original\n        costs.append(cost)\n    costs = np.stack(costs, axis=0)\n    print(costs)\n    subgoal_pose = subgoal_poses[np.argmin(costs)]\n    return subgoal_pose"
+  },
+  "grasp_action": {
+    "title": "Execute the grasp",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 251,
+    "provenance": "Released implementation",
+    "source": "    def execute_grasp_action(self):\n        if self.env.is_grasping:\n            return\n        pregrasp_pose = self.env.get_ee_pose()\n        grasp_pose = pregrasp_pose.copy()\n        grasp_pose[:3] += T.quat2mat(pregrasp_pose[3:]) @ np.array([self.config['grasp_depth'], 0, 0])\n        grasp_action = np.concatenate([grasp_pose, [self.env.get_gripper_close_action()]])\n        self.env.execute_action(grasp_action, precise=True)\n        self.env.is_grasping = True\n        self.register_moving_part_names(grasp=True)",
+    "blocks": [
+      {
+        "title": "Advance and close the fingers",
+        "first": 4,
+        "last": 10,
+        "part": "handle"
+      }
+    ]
+  },
+  "segment": {
+    "title": "Register geometry from part masks",
+    "file": "omnigibson_experiment/og_environment.py",
+    "line": 272,
+    "provenance": "Released implementation",
+    "source": "    def register_geometry(self, part_lists, rekep_program_dir=None):\n        \"\"\"\n        Args:\n            part_lists (np.ndarray): list of geometry part in (N, 3)\n        Returns:\n            None\n        Given a set of keypoints in the world frame, this function registers them so that their newest positions can be accessed later.\n        \"\"\"\n        part_to_pts_dict_latest = {}\n        MAX_PTS = 100\n        keypoints = []\n        self.part_lists = part_lists\n        pts_num = []\n        self.pts_to_part_names = {}\n        pts_idx = 0\n        for idx, obj_part in enumerate(part_lists):\n            if \"gripper\" in obj_part:\n                if \"approach\" in obj_part:\n                    start = self.get_ee_pos()\n                    approach = self.robot.arm_links['0'][-1].get_position() - self.robot.arm_links['0'][-2].get_position()\n                    approach = approach / np.linalg.norm(approach)\n                    end = start + approach * 0.3\n                    pts = np.linspace(start, end, 5)\n                elif \"binormal\" in obj_part:\n                    start = self.get_ee_pos()\n                    binormal =  self.robot.links['l_gripper_finger_link'].get_position() -  self.robot.links['r_gripper_finger_link'].get_position()\n                    binormal = binormal / np.linalg.norm(binormal)\n                    end = start + binormal * 0.05\n                    pts = np.linspace(start, end, 5)\n                else:\n                    pts = self.get_ee_pos()[None, :]\n            else:\n                mask = self.segment(obj_part, rekep_program_dir)\n                pts = self.mask_to_pcs(mask)\n            part_to_pts_dict_latest[obj_part] = pts\n            keypoints.append(pts)\n            pts_num.append(len(pts))\n            for i in range(pts_idx, pts_idx + pts_num[-1]):\n                self.pts_to_part_names[i] = obj_part\n            pts_idx += pts_num[-1]\n        self.pts_num = pts_num\n        self.part_to_pts_dict.append(part_to_pts_dict_latest)\n        keypoints = np.concatenate(keypoints, axis=0)\n        self.keypoints = keypoints\n        self._keypoint_registry = dict()\n        self._keypoint2object = dict()\n        exclude_names = ['wall', 'floor', 'ceiling', 'fetch', 'robot']\n        print(\"registering points:\")\n        for idx, keypoint in tqdm(enumerate(keypoints)):\n            closest_distance = np.inf\n            for obj in self.og_env.scene.objects:\n                if any([name in obj.name.lower() for name in exclude_names]):\n                    continue\n                for link in obj.links.values():\n                    for mesh in link.visual_meshes.values():\n                        mesh_prim_path = mesh.prim_path\n                        mesh_type = mesh.prim.GetPrimTypeInfo().GetTypeName()\n                        if mesh_type == 'Mesh':\n                            trimesh_object = mesh_prim_mesh_to_trimesh_mesh(mesh.prim)\n                        else:\n                            trimesh_object = mesh_prim_shape_to_trimesh_mesh(mesh.prim)\n                        world_pose_w_scale = PoseAPI.get_world_pose_with_scale(mesh.prim_path)\n                        trimesh_object.apply_transform(world_pose_w_scale)\n                        points_transformed = trimesh_object.sample(1000)\n                        \n                        # find closest point\n                        dists = np.linalg.norm(points_transformed - keypoint, axis=1)\n                        point = points_transformed[np.argmin(dists)]\n                        distance = np.linalg.norm(point - keypoint)\n                        if distance < closest_distance:\n                            closest_distance = distance\n                            closest_prim_path = mesh_prim_path\n                            closest_point = point\n                            closest_obj = obj\n            self._keypoint_registry[idx] = (closest_prim_path, PoseAPI.get_world_pose(closest_prim_path))\n            self._keypoint2object[idx] = closest_obj\n            # overwrite the keypoint with the closest point\n            self.keypoints[idx] = closest_point",
+    "blocks": [
+      {
+        "title": "Lift the part mask to 3D",
+        "first": 33,
+        "last": 35,
+        "part": "handle"
+      }
+    ]
+  },
+  "mw_register": {
+    "title": "Meta-World \u00b7 register part geometry",
+    "file": "metaworld_experiment/metaworld2/metaworld/envs/mujoco/mujoco_env.py",
+    "line": 383,
+    "provenance": "Released implementation",
+    "source": "    def register_keypoints(self, part_lists, rekep_program_dir, camera, resolution, seed=0):\n        self.last_ee_pos = self.get_endeff_pos()\n        part_to_pts_dict_latest = {}\n        MAX_PTS = 80\n        keypoints = []\n        self.part_lists = part_lists\n        pts_num = []\n        obs = self.get_obs(camera, resolution=resolution, body_invisible=True)\n        all_pts = obs['points']\n        for obj_part in part_lists:\n            if \"gripper\" in obj_part:\n                if \"approach\" in obj_part:\n                    pts = self.get_endeff_pos()\n                    pts = np.linspace(pts, pts - np.array([0, 0, 0.1]), 5)\n                else:\n                    pts = self.get_endeff_pos()[None, :]\n            else:\n                mask = self.segment(obj_part, rekep_program_dir, camera, resolution, seed=seed)\n                pts_2d = np.stack(np.where(mask > 0), axis=-1)[..., ::-1]\n                pts = all_pts[pts_2d[:, 1], pts_2d[:, 0], :]\n                pts = process_point_cloud(pts)\n                if len(pts) > MAX_PTS:\n                    #q import fpsample\n                    # fps_samples_idx = fpsample.fps_sampling(pts_2d, MAX_PTS)\n                    samples_idx = np.random.choice(np.arange(len(pts)), MAX_PTS)\n                    pts = pts[samples_idx]\n            part_to_pts_dict_latest[obj_part] = pts\n            keypoints.append(pts)\n            pts_num.append(len(pts))\n        self.pts_num = pts_num",
+    "blocks": [
+      {
+        "title": "Segment the part and lift it with MuJoCo depth",
+        "first": 18,
+        "last": 21,
+        "part": null
+      }
+    ]
+  },
+  "mw_interpolation": {
+    "title": "Meta-World \u00b7 interpolate the solved controls",
+    "file": "metaworld_experiment/main_mw.py",
+    "line": 547,
+    "provenance": "Released implementation",
+    "source": "    def _process_path(self, path):\n        # spline interpolate the path from the current ee pose\n        full_control_points = np.concatenate([\n            self.curr_ee_pose.reshape(1, -1),\n            path,\n        ], axis=0)\n        num_steps = get_linear_interpolation_steps(full_control_points[0], full_control_points[-1],\n                                                    self.config['interpolate_pos_step_size'],\n                                                    self.config['interpolate_rot_step_size'])\n        dense_path = spline_interpolate_poses(full_control_points, num_steps)\n\n        # add gripper action\n        ee_action_seq = np.zeros((dense_path.shape[0], 8))\n        ee_action_seq[:, :7] = dense_path\n        ee_action_seq[:, 7] = 1\n        return ee_action_seq",
+    "blocks": [
+      {
+        "title": "Spline-interpolate the solved Meta-World waypoints",
+        "first": 3,
+        "last": 16,
+        "part": null
+      }
+    ]
+  },
+  "parser": {
+    "title": "Detect, select and process part masks",
+    "file": "geometry_parser.py",
+    "line": 85,
+    "provenance": "Released implementation",
+    "source": "    def parse(self, obj_description, timestamp=-1, image_path=None, rekep_program_dir=None, seed=0,):\n        image_source, image = load_image(image_path)\n\n        ## this is for user provided gt mask \n        if rekep_program_dir is not None and os.path.exists(os.path.join(rekep_program_dir, \"mask_{}_{}.png\").format(obj_description, \"gt\")):\n            mask_gt_path = os.path.join(rekep_program_dir, \"mask_{}_{}.png\").format(obj_description, \"gt\")\n            mask_gt = cv2.imread(mask_gt_path)\n            box = [0, 0, image_source.shape[1] - 1, image_source.shape[0] - 1]\n            margin = 0\n            w, h = image_source.shape[1], image_source.shape[0]\n            masks = mask_gt[None, ...]\n        else:\n            obj_name = obj_description.split(\" of \")[-1].strip()\n            boxes, logits, phrases = predict(\n                model=self.groundingdino_model,\n                image=image,\n                caption=obj_name.replace(\"the\", \"\").strip(),\n                box_threshold=self.box_threshold,\n                text_threshold=self.text_threshold,\n            )\n            w, h = image_source.shape[1], image_source.shape[0]\n            boxes *= torch.tensor([[w, h, w, h]]).to(image.device)\n            boxes = box_convert(boxes=boxes, in_fmt=\"cxcywh\", out_fmt=\"xyxy\").numpy()\n            ## pad the image a little bit for the SAM to work well\n            if len(boxes) == 0:\n                return np.zeros((image_source.shape[0], image_source.shape[1]))\n            box = boxes[0]\n\n            ## TODO: for shelf-place task on \"corner2\" and \"corner3\" view in the MetaWorld exp, choose box 1 for identify the shelf since GroundingDINO think the table is the shelf...\n            # if \"shelf\" in obj_description:\n            #     box = boxes[1]\n            # else:\n            #     box = boxes[0]\n            ## TODO: end \n\n            margin = int(self.margin_ratio * min((box[3] - box[1]), (box[2] - box[0])))\n            obj_image = image_source[max(int(box[1]) - margin, 0): min(int(box[3]) + margin, h - 1), max(int(box[0]) - margin, 0): min(int(box[2]) + margin, w - 1), :]\n            cv2.imwrite(os.path.join(rekep_program_dir, \"object_{}.png\".format(obj_description)), obj_image[:, :, ::-1])\n\n            masks_dict = self.mask_generator.generate(obj_image)\n            masks = np.stack([mask_dict['segmentation'] for mask_dict in masks_dict], axis=0)\n\n            masks2 = []\n            ## mask filtering\n            for mask in masks:\n                if (mask > 0).sum().astype(np.float32) / (mask > -1).sum()  > self.mask_ratio_filter and (mask > 0).sum() > 10:\n                    masks2.append(mask)\n            masks2 = np.stack(masks2, axis=0)\n            masks = masks2\n            masks2 = []\n            mask_path0 = os.path.join(rekep_program_dir, \"mask_{}_{}.png\").format(obj_description, 0)\n            if not os.path.exists(mask_path0):\n                for idx in range(len(masks)):\n                    mask_path = os.path.join(rekep_program_dir, \"mask_{}_{}.png\").format(obj_description, idx)\n                    mask2 = np.hstack((obj_image.copy() * 1 + np.repeat(((masks[idx].copy() > 0) * 255)[:, :, None], repeats=3, axis=-1) * np.array([255, 0, 0]) * 0.5, np.repeat(((masks[idx].copy() > 0) * 255)[:, :, None], repeats=3, axis=-1)))\n                    cv2.imwrite(mask_path, mask2[:, :, ::-1])\n                    masks2.append(mask2)\n            else:\n                for idx in range(50):\n                    mask_path = os.path.join(rekep_program_dir, \"mask_{}_{}.png\").format(obj_description, idx)\n                    if not os.path.exists(mask_path):\n                        break\n                    mask2 = cv2.imread(mask_path)\n                    masks2.append(mask2)\n            masks2 = np.stack(masks2, axis=0)\n            masks = masks2\n        if rekep_program_dir is not None:\n            cache_segment_program_path = os.path.join(rekep_program_dir, \"program_segm_{}.txt\".format(\"-\".join(obj_description.split(\" \"))))\n        else:\n            cache_segment_program_path = None\n        if rekep_program_dir is None or not os.path.exists(cache_segment_program_path):\n            contents = []\n            ## TODO: use prompt\n            segm_prompt_root = \"./segm_prompts\"\n            prompt_dirs = os.listdir(segm_prompt_root)\n            for prompt_dir in prompt_dirs:\n                prompt_raw_path = os.path.join(segm_prompt_root, prompt_dir, \"prompt.txt\")\n                with open(prompt_raw_path, \"r\") as f:\n                    prompt_raw = f.read()\n                contents += parse_prompt(os.path.join(segm_prompt_root, prompt_dir), prompt_raw)\n            with open(\"./vlm_query/part_knowledge.txt\", \"r\") as f:\n                part_knowdge = f.read()\n        \n            client = OpenAI()\n            base64_image = encode_image(image_path)\n\n            messages = [{\"role\": self.vlm_model_role, \"content\": \"You are a helpful assistant.\"}]\n            \n            for idx in range(len(masks)):\n                base64_image = encode_image(os.path.join(rekep_program_dir, \"mask_{}_{}.png\".format(obj_description, idx)))\n                contents.append(\n                    {\n                    \"type\": \"text\",\n                        \"text\": \"The next image is the image {}.\".format(idx)\n                    }\n                )\n                contents.append(\n                        {\n                        \"type\": \"image_url\",\n                            \"image_url\": {\"url\": f\"data:image/jpeg;base64,{base64_image}\"}\n                        }\n                    )\n                contents.append(\n                        {\n                            \"type\": \"text\",\n                            \"text\": \"What is highlighted in red ?\"\n                        }\n                    )\n            contents.append(\n            {\n                    \"type\": \"text\",\n                    \"text\": SEGM_PROMPT1.format(part_knowdge, len(masks), obj_name, obj_name, obj_description),\n                }\n            )\n            messages.append(\n                {\n                    \"role\": \"user\",\n                    \"content\": contents\n                }\n            )\n\n            reply1 = query_vlm_model(client, self.vlm_model, messages, self.temperature, self.top_p)\n            mask_indice = int(reply1.lower().split(\"image \")[-1].split(\",\")[0].strip())\n            part = reply1.split(\"image \")[-1].split(\",\")[-1].split(\"\\n\")[0].replace(\"*\", \"\").strip()\n            segm_prompt2 = SEGM_PROMPT2.format(part_knowdge, obj_description, mask_indice, part, part, obj_description)\n            messages.append({\n                \"role\": self.vlm_model_role, \"content\": reply1\n            })\n            messages.append({\n            \"role\": \"user\",\n            \"content\":[{ \n                    \"type\": \"text\",\n                    \"text\": segm_prompt2}]\n            })\n            reply = query_vlm_model(client, self.vlm_model, messages, self.temperature, self.top_p)\n            code = reply.split(\"python\\n\")[1].replace(\"import numpy as np\", \"\").replace(\"```\", \"\")\n            code = \"## mask_indice: {}\\n\".format(mask_indice) + code\n            ## TODO:\n            # import ipdb;ipdb.set_trace()\n            if cache_segment_program_path is not None:\n                with open(cache_segment_program_path, \"w\") as f:\n                    f.write(code)\n        else:\n            with open(cache_segment_program_path, \"r\") as f:\n                code = f.read()\n            mask_indice = code.split(\"\\n\")[0].split(\":\")[1].strip()\n            if mask_indice.strip() != \"gt\":\n                mask_indice = int(code.split(\"\\n\")[0].split(\":\")[1])\n            \n        lvars = {}\n        exec_safe(code, gvars_dict, lvars)\n        if mask_indice != \"gt\":\n            mask = masks[mask_indice]\n        else:\n            mask = masks[0]\n        H, W = mask.shape[0], mask.shape[1]\n        mask = mask[:H, W//2:, 0] > 0\n        if mask[0, 0] and mask[0, W // 2 - 1] and mask[H - 1, 0] and mask[H - 1, W // 2 - 1] and np.logical_not(mask).sum() > 10:\n            mask = np.logical_not(mask)\n        ## TODO: erode the mask a little bit to prevent projecting to the background\n        erode_amount = (int(np.sqrt(mask.sum()) * self.erode_ratio))\n        if erode_amount > 0:\n            eroded_mask = cv2.erode(mask.astype(np.uint8), np.ones((erode_amount, erode_amount), np.uint8))\n            mask = eroded_mask > 0\n        segm = lvars['segment_object'](mask)\n        labels = Label(segm)\n        try:\n            segm = labels == np.argmax(np.bincount(labels.flat)[1:]) + 1\n        except:\n            import ipdb;ipdb.set_trace()\n        segm = (segm > 0) * 255\n        \n        segm2 = np.zeros((image_source.shape[0], image_source.shape[1]))\n        if segm.shape[0] != min(int(box[3]) + margin, h - 1) - max(int(box[1]) - margin, 0) or segm.shape[1] != min(int(box[2]) + margin, w - 1) -  max(int(box[0]) - margin, 0):\n            segm = cv2.resize(segm.astype(np.uint8).copy(), (min(int(box[2]) + margin, w - 1) -  max(int(box[0]) - margin, 0), min(int(box[3]) + margin, h - 1) - max(int(box[1]) - margin, 0) ))\n        segm2[max(int(box[1]) - margin, 0): min(int(box[3]) + margin, h - 1), max(int(box[0]) - margin, 0): min(int(box[2]) + margin, w - 1)] = segm\n        ## TODO: for debug\n        cv2.imwrite(\n            \"debug2.png\", (segm2 > 0).astype(np.uint8) * 255)\n        return segm2",
+    "blocks": [
+      {
+        "title": "Ground and crop the named object",
+        "first": 13,
+        "last": 37,
+        "part": null
+      },
+      {
+        "title": "Propose and filter SAM masks",
+        "first": 40,
+        "last": 49,
+        "part": null
+      },
+      {
+        "title": "Build the RGB / mask pairs",
+        "first": 53,
+        "last": 57,
+        "part": null
+      },
+      {
+        "title": "Build the mask selection prompt",
+        "first": 72,
+        "last": 115,
+        "part": null
+      },
+      {
+        "title": "Ask the VLM to select a candidate",
+        "first": 122,
+        "last": 124,
+        "part": null
+      },
+      {
+        "title": "Ask the VLM to write the part program",
+        "first": 125,
+        "last": 137,
+        "part": null
+      }
+    ]
+  },
+  "pose": {
+    "title": "Choose or solve the stage subgoal",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 166,
+    "provenance": "Released implementation",
+    "source": "    def get_next_subgoal(self, from_scratch):\n        subgoal_cached_path = os.path.join(self.task_dir, \"stage_{}_subgoal.npy\".format(self.stage))\n        subgoal_constraints = self.constraint_fns[self.stage]['subgoal']\n        path_constraints = self.constraint_fns[self.stage]['path']\n        result = subgoal_constraints[0]()\n        gripper_info = result['gripper_info']\n        if gripper_info == \"grasp\":\n            ## grasping\n            subgoal_poses = result['subgoal_poses']\n            grasp_constraints = subgoal_constraints[1:]\n            subgoal_pose = utils.select_grasp_with_constraints(subgoal_poses, grasp_constraints, self.env.get_occlusion_func())\n            debug_dict = {}\n        elif gripper_info == \"release\":\n            self.env.moving_part_names = []\n            subgoal_pose = None\n            debug_dict = {}\n        else:\n            if os.path.exists(subgoal_cached_path):\n                with open(subgoal_cached_path, \"rb\") as f:\n                    subgoal_pose = np.load(f)\n                    debug_dict = {}\n            else:\n                subgoal_pose, debug_dict = self.subgoal_solver.solve(\n                                                        self.curr_ee_pose,\n                                                        self.env.get_part_to_pts_dict(),\n                                                        self.env.get_moving_part_names(),\n                                                        subgoal_constraints,\n                                                        path_constraints,\n                                                        False,\n                                                        self.curr_joint_pos,\n                                                        from_scratch=from_scratch)\n        debug_dict['stage'] = self.stage\n        print_opt_debug_dict(debug_dict)\n        if self.visualize:\n            self.visualizer.visualize_subgoal(subgoal_pose, self.env.get_moving_part_names())\n        with open(subgoal_cached_path, 'wb') as f:\n            np.save(f, subgoal_pose)\n        return gripper_info, subgoal_pose"
+  },
+  "path": {
+    "title": "Refine the path to the subgoal",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 205,
+    "provenance": "Released implementation",
+    "source": "    def get_next_path(self, next_subgoal, from_scratch):\n        path_cached_path = os.path.join(self.task_dir, \"stage_{}_path.npy\".format(self.stage))\n        path_constraints = self.constraint_fns[self.stage]['path']\n        if os.path.exists(path_cached_path):\n            with open(path_cached_path, \"rb\") as f:\n                processed_path = np.load(f)\n            debug_dict = {}\n        else:\n            path, debug_dict = self.path_solver.solve(self.curr_ee_pose,\n                                                        next_subgoal,\n                                                        self.env.get_part_to_pts_dict(),\n                                                        self.env.get_moving_part_names(),\n                                                        path_constraints,\n                                                        self.curr_joint_pos,\n                                                        from_scratch=from_scratch)\n            print_opt_debug_dict(debug_dict)\n            processed_path = self.process_path(path)\n        if self.visualize:\n            self.visualizer.visualize_path(processed_path)\n            import ipdb;ipdb.set_trace()\n        with open(path_cached_path, \"wb\") as f:\n            np.save(f, processed_path)\n        return processed_path"
+  },
+  "path_obj": {
+    "title": "Evaluate dense path samples",
+    "file": "path_solver.py",
+    "line": 35,
+    "provenance": "Released implementation",
+    "source": "def objective(opt_vars,\n                og_bounds,\n                start_pose,\n                end_pose,\n                part_to_pts_dict_3d_centered,\n                moving_part_names,\n                path_constraints,\n                opt_interpolate_pos_step_size,\n                opt_interpolate_rot_step_size,\n                initial_joint_pos,\n                reset_joint_pos,\n                pos_only,\n                occlusion_func=None,\n                opt_vars_init = None,\n                return_debug_dict=False,):\n\n    debug_dict = {}\n    debug_dict['num_control_points'] = len(opt_vars) // 6\n\n    # unnormalize variables and do conversion\n    unnormalized_opt_vars = unnormalize_vars(opt_vars, og_bounds)\n    unnormalized_opt_vars_init = unnormalize_vars(opt_vars_init, og_bounds)\n    control_points_euler = np.concatenate([start_pose[None], unnormalized_opt_vars.reshape(-1, 6), end_pose[None]], axis=0)  # [num_control_points, 6]\n    control_points_homo = T.convert_pose_euler2mat(control_points_euler)  # [num_control_points, 4, 4]\n    control_points_quat = T.convert_pose_mat2quat(control_points_homo)  # [num_control_points, 7]\n    # get dense samples\n    poses_quat, num_poses = get_samples_jitted(control_points_homo, control_points_quat, opt_interpolate_pos_step_size, opt_interpolate_rot_step_size)\n    poses_homo = T.convert_pose_quat2mat(poses_quat)\n    debug_dict['num_poses'] = num_poses\n    start_idx, end_idx = 1, num_poses - 1  # exclude start and goal\n\n    cost = 0\n\n    # penalize path length\n    # pos_length, rot_length = path_length(poses_homo)\n    # approx_length = pos_length + rot_length * 1.0\n    # path_length_cost = 4.0 * approx_length\n    # debug_dict['path_length_cost'] = path_length_cost\n    ## TODO:\n    # cost += path_length_cost\n\n    # reachability cost\n    ik_cost = 0\n    reset_reg_cost = 0\n    debug_dict['ik_pos_error'] = []\n    debug_dict['ik_feasible'] = []\n    max_iterations = 20\n    \n    debug_dict['ik_pos_error'] = np.array(debug_dict['ik_pos_error'])\n    debug_dict['ik_feasible'] = np.array(debug_dict['ik_feasible'])\n    debug_dict['ik_cost'] = ik_cost\n    debug_dict['reset_reg_cost'] = reset_reg_cost\n    cost += ik_cost\n\n    # # path constraint violation cost\n    debug_dict['path_violation'] = None\n    utils.ENV.DEBUG = True\n    path_constraint_cost = 0\n    path_violation = []\n    collision_cost = 0\n    delta_cost = 0\n    for i, pose in enumerate(poses_homo[start_idx:end_idx]):\n        ## transform part_to_pts_dict_3d\n        transformed_part_to_pts_dict_3d = transform_geometry(pose, part_to_pts_dict_3d_centered, moving_part_names, pos_only=pos_only)\n        utils.ENV.part_to_pts_dict_simulation = copy.deepcopy(transformed_part_to_pts_dict_3d)\n        video_tmp_original = utils.ENV.video_tmp\n            \n        # if occlusion_func is not None:\n        #     collision_cost += get_collision_cost(transformed_part_to_pts_dict_3d, moving_part_names, occlusion_func, cropped=True)\n        if path_constraints is not None and len(path_constraints) > 0:\n            for constraint in path_constraints:\n                violation = constraint()\n                path_violation.append(violation)\n                path_constraint_cost += np.clip(violation, 0, np.inf)\n        if opt_vars_init is not None:\n            a_delta_cost = np.linalg.norm(unnormalized_opt_vars_init - unnormalized_opt_vars)\n            delta_cost += a_delta_cost\n        ## reset part_to_pts_dict\n        utils.ENV.part_to_pts_dict_simulation = None\n        utils.ENV.video_tmp = video_tmp_original\n\n    delta_cost /= len(poses_homo)\n    path_constraint_cost = 200.0*path_constraint_cost / len(poses_homo)\n    debug_dict['path_constraint_cost'] = path_constraint_cost\n    debug_dict['path_violation'] = path_violation\n    collision_cost = collision_cost * 20\n    debug_dict['collision_cost'] =  collision_cost\n    debug_dict['delta_cost'] = delta_cost\n    cost += delta_cost\n    cost += path_constraint_cost\n    cost += collision_cost\n\n    debug_dict['total_cost'] = cost\n\n    if return_debug_dict:\n        return cost, debug_dict\n    print(\"path constraint cost:\", cost)\n    return cost",
+    "blocks": [
+      {
+        "title": "Build and sample the candidate path",
+        "first": 20,
+        "last": 30,
+        "part": null
+      },
+      {
+        "title": "Score constraints at each waypoint",
+        "first": 70,
+        "last": 74,
+        "part": null
+      }
+    ]
+  },
+  "path_solver": {
+    "title": "Optimize the intermediate poses",
+    "file": "path_solver.py",
+    "line": 195,
+    "provenance": "Released implementation",
+    "source": "    def solve(self,\n            start_pose,\n            end_pose,\n            part_to_pts_dict_3d,\n            moving_part_names,\n            path_constraints,\n            initial_joint_pos,\n            from_scratch=False,\n            pos_only=False, \n            occlusion_func = None,\n            curr_ee_pose=None,):\n        \"\"\"\n        Args:\n            - start_pose (np.ndarray): [7], [x, y, z, qx, qy, qz, qw]\n            - end_pose (np.ndarray): [7], [x, y, z, qx, qy, qz, qw]\n            - keypoints (np.ndarray): [num_keypoints, 3]\n            - keypoint_movable_mask (bool): whether the keypoints are on the object being grasped\n            - path_constraints (List[Callable]): path constraints\n            - sdf_voxels (np.ndarray): [H, W, D]\n            - collision_points (np.ndarray): [num_points, 3], point cloud of the object being grasped\n            - initial_joint_pos (np.ndarray): [N] initial joint positions of the robot.\n            - from_scratch (bool): whether to start from scratch\n\n        Returns:\n            - opt_result (scipy.optimize.OptimizeResult): optimization opt_result\n            - debug_dict (dict): debug information\n        \"\"\"\n        # downsample collision points\n        # if collision_points is not None and collision_points.shape[0] > self.config['max_collision_points']:\n        #     collision_points = farthest_point_sampling(collision_points, self.config['max_collision_points'])\n        # sdf_func = self._setup_sdf(sdf_voxels)\n\n        # ====================================\n        # = setup bounds\n        # ====================================\n        # calculate an appropriate number of control points, including start and goal\n        num_control_points = get_linear_interpolation_steps(start_pose, end_pose, self.config['opt_pos_step_size'], self.config['opt_rot_step_size'])\n        num_control_points = np.clip(num_control_points, 3, 6)\n        # transform to euler representation\n        start_pose = np.concatenate([start_pose[:3], T.quat2euler(start_pose[3:])])\n        end_pose = np.concatenate([end_pose[:3], T.quat2euler(end_pose[3:])])\n\n        # bounds for decision variables\n        og_bounds = [(b_min, b_max) for b_min, b_max in zip(self.config['bounds_min'], self.config['bounds_max'])] + \\\n                    [(-np.pi, np.pi) for _ in range(3)]\n        og_bounds *= (num_control_points - 2)\n        og_bounds = np.array(og_bounds, dtype=np.float64)\n        bounds = [(-1, 1)] * len(og_bounds)\n        num_vars = len(bounds)\n        if pos_only:\n            og_bounds[3:, :] = np.array([0., 0.001])\n            bounds[3], bounds[4], bounds[5] = (0, 0.001), (0, 0.001), (0, 0.001)\n\n        # ====================================\n        # = setup initial guess\n        # ====================================\n        # use previous opt_result as initial guess if available\n        \n        if not from_scratch and self.last_opt_result is not None:\n            init_sol = self.last_opt_result.x\n            # if there are more control points in this iter, fill the rest with the last value + small noise\n            if len(init_sol) < num_vars:\n                new_x0 = np.empty(num_vars)\n                new_x0[:len(init_sol)] = init_sol\n                for i in range(len(init_sol), num_vars, 6):\n                    new_x0[i:i+6] = init_sol[-6:] + np.random.randn(6) * 0.01\n                init_sol = new_x0\n            # otherwise, use the last num_vars values\n            else:\n                init_sol = init_sol[-num_vars:]\n        # initial guess as linear interpolation\n\n        interp_poses = linear_interpolate_poses(start_pose, end_pose, num_control_points)  # [num_control_points, 6]\n\n        init_sol = interp_poses[1:-1].flatten()  # [num_control_points-2, 6]\n        init_sol = normalize_vars(init_sol, og_bounds)\n\n        # clip the initial guess to be within bounds\n        for i, (b_min, b_max) in enumerate(bounds):\n            init_sol[i] = np.clip(init_sol[i], b_min, b_max)\n\n        # ====================================\n        # = other setup\n        # ====================================\n        part_to_pts_dict_3d_centered = _center_geometry(start_pose, part_to_pts_dict_3d, moving_part_names, pos_only=pos_only)\n        aux_args = (og_bounds,\n                    start_pose,\n                    end_pose,\n                    part_to_pts_dict_3d_centered,\n                    moving_part_names,\n                    path_constraints,\n                    self.config['opt_interpolate_pos_step_size'],\n                    self.config['opt_interpolate_rot_step_size'],\n                    initial_joint_pos,\n                    self.reset_joint_pos,\n                    pos_only,\n                    occlusion_func,\n                    init_sol.copy(),\n                    )\n\n        # ====================================\n        # = solve optimization\n        # ====================================\n        start = time.time()\n        # use global optimization for the first iteration\n        if from_scratch:\n            opt_result = dual_annealing(\n                func=objective,\n                bounds=bounds,\n                args=aux_args,\n                maxfun=self.config['sampling_maxfun'],\n                x0=init_sol,\n                no_local_search=True,\n                minimizer_kwargs={\n                    'method': 'SLSQP',\n                    'options': self.config['minimizer_options'],\n                },\n            )\n        # use gradient-based local optimization for the following iterations\n        else:\n            opt_result = minimize(\n                fun=objective,\n                x0=init_sol,\n                args=aux_args,\n                bounds=bounds,\n                method='SLSQP',\n                options=self.config['minimizer_options'],\n            )\n        solve_time = time.time() - start\n\n        # ====================================\n        # = post-process opt_result\n        # ====================================\n        if isinstance(opt_result.message, list):\n            opt_result.message = opt_result.message[0]\n        # rerun to get debug info\n        _, debug_dict = objective(opt_result.x, *aux_args, return_debug_dict=True)\n        debug_dict['sol'] = opt_result.x.reshape(-1, 6)\n        debug_dict['msg'] = opt_result.message\n        debug_dict['solve_time'] = solve_time\n        debug_dict['from_scratch'] = from_scratch\n        debug_dict['type'] = 'path_solver'\n        # unnormailze\n        sol = unnormalize_vars(opt_result.x, og_bounds)\n        # add end pose\n        poses_euler = np.concatenate([sol.reshape(-1, 6), end_pose[None]], axis=0)\n        poses_quat = T.convert_pose_euler2quat(poses_euler)  # [num_control_points, 7]\n        opt_result = self._check_opt_result(opt_result, poses_quat, debug_dict, og_bounds)\n        # cache opt_result for future use if successful\n        if opt_result.success:\n            self.last_opt_result = copy.deepcopy(opt_result)\n        return poses_quat, debug_dict",
+    "blocks": [
+      {
+        "title": "Search waypoints with dual annealing",
+        "first": 107,
+        "last": 118,
+        "part": null
+      },
+      {
+        "title": "Refine waypoints with SLSQP",
+        "first": 121,
+        "last": 128,
+        "part": null
+      }
+    ]
+  },
+  "interpolation": {
+    "title": "Interpolate waypoint poses",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 229,
+    "provenance": "Released implementation",
+    "source": "    def process_path(self, path):\n        # spline interpolate the path from the current ee pose\n        full_control_points = np.concatenate([\n            self.curr_ee_pose.reshape(1, -1),\n            path,\n        ], axis=0)\n        num_steps = get_linear_interpolation_steps(full_control_points[0], full_control_points[-1],\n                                                    self.config['interpolate_pos_step_size'],\n                                                    self.config['interpolate_rot_step_size'])\n        dense_path = spline_interpolate_poses(full_control_points, num_steps)\n\n        # add gripper action\n        ee_action_seq = np.zeros((dense_path.shape[0], 8))\n        ee_action_seq[:, :7] = dense_path\n        ee_action_seq[:, 7] = self.env.get_gripper_null_action()\n        return ee_action_seq",
+    "blocks": [
+      {
+        "title": "Interpolate the selected control poses",
+        "first": 2,
+        "last": 10,
+        "part": null
+      }
+    ]
+  },
+  "execute": {
+    "title": "Execute the stage sequence",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 111,
+    "provenance": "Released implementation",
+    "source": "    def execute(self, ):\n        # main loop\n        self.last_sim_step_counter = -np.inf\n        self.update_stage(1)\n        while True:\n            self.curr_ee_pose = self.env.get_ee_pose()\n            self.curr_joint_pos = self.env.get_arm_joint_postions()\n            if self.last_sim_step_counter == self.env.step_counter:\n                print(f\"{bcolors.WARNING}sim did not step forward within last iteration (HINT: adjust action_steps_per_iter to be larger or the pos_threshold to be smaller){bcolors.ENDC}\")\n            gripper_info, next_subgoal = self.get_next_subgoal(from_scratch=self.first_iter)\n            if gripper_info == \"release\":\n                pass\n            else:\n                next_path = self.get_next_path(next_subgoal, from_scratch=self.first_iter)\n                self.first_iter = False\n                self.action_queue = next_path.tolist()\n                self.last_sim_step_counter = self.env.step_counter\n                count = 0\n                while len(self.action_queue) > 0: #  and count < self.config['action_steps_per_iter']:\n                    next_action = self.action_queue.pop(0)\n                    precise = len(self.action_queue) == 0\n                    self.env.execute_action(next_action, precise=precise)\n                    count += 1\n                self.env.previous_pose = self.env.get_ee_pose()\n            if len(self.action_queue) == 0:\n                if gripper_info == \"grasp\":\n                    self.execute_grasp_action()\n                else:\n                    self.execute_release_action()\n                # if completed, save video and return\n                if self.stage == self.program_info['num_stage']: \n                    self.env.sleep(2.0)\n                    save_path = self.env.save_video()\n                    print(f\"{bcolors.OKGREEN}Video saved to {save_path}\\n\\n{bcolors.ENDC}\")\n                    return\n                # progress to next stage\n                self.update_stage(self.stage + 1)",
+    "blocks": [
+      {
+        "title": "Hold the final pose and save the rollout",
+        "first": 31,
+        "last": 35,
+        "part": null
+      }
+    ]
+  },
+  "queue": {
+    "title": "OmniGibson plans, queues, then executes",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 120,
+    "provenance": "Released implementation",
+    "source": "            gripper_info, next_subgoal = self.get_next_subgoal(from_scratch=self.first_iter)\n            if gripper_info == \"release\":\n                pass\n            else:\n                next_path = self.get_next_path(next_subgoal, from_scratch=self.first_iter)\n                self.first_iter = False\n                self.action_queue = next_path.tolist()\n                self.last_sim_step_counter = self.env.step_counter\n                count = 0\n                while len(self.action_queue) > 0: #  and count < self.config['action_steps_per_iter']:\n                    next_action = self.action_queue.pop(0)\n                    precise = len(self.action_queue) == 0\n                    self.env.execute_action(next_action, precise=precise)\n                    count += 1\n                self.env.previous_pose = self.env.get_ee_pose()\n            if len(self.action_queue) == 0:\n                if gripper_info == \"grasp\":\n                    self.execute_grasp_action()\n                else:",
+    "blocks": [
+      {
+        "title": "Send the solved waypoints in order",
+        "first": 7,
+        "last": 14,
+        "part": null
+      }
+    ]
+  },
+  "hinge_mask": {
+    "title": "Segment the rotation axis \u00b7 right-edge mask",
+    "file": "vlm_query/open_safe_boxs/program_segm_the-hinge-of-the-safe-box.txt",
+    "line": 2,
+    "provenance": "The fridge prompt selects the right door edge. This matching generated edge program is released with the safe-box task.",
+    "source": "def segment_object(mask):\n    ## find out right edge of image as mask_output, mask_output should still be in the shape(H, W)\n    H, W = mask.shape[0], mask.shape[1]\n    \n    # Initialize an array of the same shape as the mask to store the right edge\n    mask_output = np.zeros_like(mask, dtype=bool)\n    \n    # Iterate through each row to find the rightmost True value\n    for i in range(H):\n        true_indices = np.where(mask[i, :])[0]  # Find column indices where the value is True in this row\n        if true_indices.size > 0:\n            rightmost_index = true_indices[-1]  # Get the rightmost True index\n            mask_output[i, rightmost_index] = True  # Set the right edge in the new mask\n    \n    return mask_output",
+    "blocks": [
+      {
+        "title": "Allocate the hinge mask",
+        "first": 3,
+        "last": 6,
+        "part": "door"
+      },
+      {
+        "title": "Extract the door\u2019s right edge",
+        "first": 8,
+        "last": 15,
+        "part": "hinge"
+      }
+    ]
+  },
+  "release": {
+    "title": "Execute the release",
+    "file": "omnigibson_experiment/main_omnigibson.py",
+    "line": 262,
+    "provenance": "Released implementation",
+    "source": "    def execute_release_action(self):\n        if not self.env.is_grasping:\n            return\n        self.env.open_gripper()\n        self.register_moving_part_names(grasp=False)"
+  },
+  "safe": {
+    "title": "Safe-box hinge cost",
+    "file": "vlm_query/open_safe_boxs/stage_2_target_constraints.txt",
+    "line": 1,
+    "provenance": "Generated program for the safe box task",
+    "source": "def stage_2_target_constraint1():\n    \"\"\"constraints: <\"targets constraints\", \"the plane of the surface of the door of the safe\", \"the axis of the hinge of the door of the safe\", \"the plane of the surface of the door of the safe rotates around the axis of the hinge of the door of the safe by 90 degrees\">\"\"\"\n    mask1 = segment(\"the plane of the surface of the door of the safe\", -1)\n    mask1_initial = segment(\"the plane of the surface of the door of the safe\", 0)\n    mask2 = segment(\"the axis of the hinge of the door of the safe\", -1)\n    \n    if mask1.shape[-1] == 3:\n        pc1_initial = mask1_initial\n        pc1 = mask1\n        pc2 = mask2\n    else:\n        pc1_initial = mask_to_pc(mask1_initial)\n        pc1 = mask_to_pc(mask1)\n        pc2 = mask_to_pc(mask2)\n\n    # Step 1: center pc1_initial at the center of pc2\n    pc2_mean = pc2.mean(0)\n    pc2 -= pc2_mean\n    pc1_initial -= pc2_mean\n\n    # Step 2: Normalize the axis of the hinge of the door (from pc2)\n    covariance_matrix_door = np.cov(pc2.T)\n    eigenvalues_door, eigenvectors_door = np.linalg.eig(covariance_matrix_door)\n    door_axis = eigenvectors_door[:, np.argmax(eigenvalues_door)]\n    door_axis = door_axis / np.linalg.norm(door_axis)  # Normalize the axis vector\n\n    # Step 3: Convert the angle from degrees to radians\n    angle_radians = np.radians(90)  # 90 degrees\n\n    # Step 4: Compute the rotation matrix using Rodrigues' rotation formula\n    K = np.array([[0, -door_axis[2], door_axis[1]],\n                  [door_axis[2], 0, -door_axis[0]],\n                  [-door_axis[1], door_axis[0], 0]])  # Skew-symmetric matrix for door_axis\n    I = np.eye(3)  # Identity matrix\n    rotation_matrix = I + np.sin(angle_radians) * K + (1 - np.cos(angle_radians)) * np.dot(K, K)\n\n    # Step 5: Rotate each point in pc1\n    rotated_pc1 = np.dot(pc1_initial, rotation_matrix.T)  # Apply rotation matrix to each point\n\n    # Step 6: Restore the position of rotated_pc1 and pc2\n    rotated_pc1 += pc2_mean\n    pc2 += pc2_mean\n\n    # Step 7: compute the cost of how pc1 aligns with rotated_pc1.\n    distances = np.linalg.norm(pc1 - rotated_pc1, axis=1)\n    cost = np.sum(distances)\n    \n    return cost\n"
+  },
+  "fridge_grasp": {
+    "title": "Fridge grasp \u00b7 stage cost functions",
+    "url": "https://arxiv.org/html/2501.09783v1#A2",
+    "linkText": "Paper constraints",
+    "provenance": "Executable reconstruction of Appendix A.2, using the release\u2019s PCA and \u00d75 dot-product penalties.",
+    "source": "import numpy as np\n\n\ndef principal_direction(points, *, normal=False):\n    \"\"\"Smallest eigenvector for a plane, largest for an axis.\"\"\"\n    _, vectors = np.linalg.eigh(np.cov(points.T))\n    return vectors[:, 0 if normal else -1]\n\n\ndef stage_1_subgoal_constraint1():\n    return grasp(\"the handle of the fridge\")\n\n\ndef stage_1_subgoal_constraint2():\n    \"\"\"Approach parallel to the fridge door normal.\"\"\"\n    approach = principal_direction(get_point_cloud(\"the gripper approach of the robot\", -1))\n    door = get_point_cloud(\"the door of the fridge\", -1)\n    normal = principal_direction(door, normal=True)\n    return 5.0 * (1.0 - np.clip(abs(np.dot(approach, normal)), 0.0, 1.0))\n\n\ndef stage_1_subgoal_constraint3():\n    \"\"\"Finger opening and closing direction perpendicular to the handle axis.\"\"\"\n    binormal = principal_direction(get_point_cloud(\"the gripper binormal of the robot\", -1))\n    handle = get_point_cloud(\"the handle of the fridge\", -1)\n    axis = principal_direction(handle)\n    return 5.0 * abs(np.dot(binormal, axis))",
+    "blocks": [
+      {
+        "title": "Fit a principal direction",
+        "first": 4,
+        "last": 7,
+        "part": null
+      },
+      {
+        "title": "Generate grasps at the handle",
+        "first": 10,
+        "last": 11,
+        "part": "handle"
+      },
+      {
+        "title": "Score alignment with the door normal",
+        "first": 14,
+        "last": 19,
+        "part": "door"
+      },
+      {
+        "title": "Score closing across the handle",
+        "first": 22,
+        "last": 27,
+        "part": "handle"
+      }
+    ]
+  },
+  "fridge_hinge_path": {
+    "title": "Fridge path \u00b7 preserve handle radius",
+    "url": "https://arxiv.org/html/2501.09783v1#A2",
+    "linkText": "Paper constraint",
+    "provenance": "Executable reconstruction of the door-opening path constraint in Appendix A.2.",
+    "source": "import numpy as np\n\n\ndef stage_3_path_constraint1():\n    \"\"\"Preserve the distance from the handle center to the hinge axis.\"\"\"\n    hinge = get_point_cloud(\"the hinge of the door\", -2)\n    origin = hinge.mean(axis=0)\n    _, vectors = np.linalg.eigh(np.cov(hinge.T))\n    axis = vectors[:, -1]\n    original_center = get_point_cloud(\"the handle of the fridge\", -2).mean(axis=0)\n    candidate_center = get_point_cloud(\"the handle of the fridge\", -1).mean(axis=0)\n\n    def radius(center):\n        displacement = center - origin\n        return np.linalg.norm(displacement - np.dot(displacement, axis) * axis)\n\n    return abs(radius(candidate_center) - radius(original_center))",
+    "blocks": [
+      {
+        "title": "Extract the hinge origin and axis",
+        "first": 6,
+        "last": 9,
+        "part": "hinge"
+      },
+      {
+        "title": "Measure the handle\u2019s radius error",
+        "first": 10,
+        "last": 17,
+        "part": "handle"
+      }
+    ]
+  },
+  "door": {
+    "title": "Door rotation cost",
+    "file": "vlm_query/prompt_template.txt",
+    "line": 168,
+    "provenance": "Released prompt template for a generic door",
+    "source": "def stage_?_subgoal_constraint1():\n    \"\"\"constraints: <\"sub-goal constraints\", \"the plane of the surface of the door\", \"the axis of the hinge of the door\", \"the plane of the surface of the door rotate around the axis of the hinge of the door by 60 degrees\"> (for opening the door)\"\"\"\n    pc1 = get_point_cloud(\"the surface of the door\", -1)\n    pc1_previous = get_point_cloud(\"the surface of the door\", -2)\n    pc2 = get_point_cloud(\"the hinge of the door\", -2)\n\n    # Step 1: Normalize the axis of the hinge of the door (from pc2)\n    covariance_matrix_door = np.cov(pc2.T)\n    eigenvalues_door, eigenvectors_door = np.linalg.eig(covariance_matrix_door)\n    door_axis = eigenvectors_door[:, np.argmax(eigenvalues_door)]\n    door_axis = door_axis / np.linalg.norm(door_axis)  # Normalize the axis vector\n    if door_axis[np.argmax(door_axis)] < 0:\n      door_axis= -door_axis\n\n    # Step 2: Convert the angle from degrees to radians\n    angle_radians = np.radians(angle_degrees)\n\n    # Step 3: Compute the rotation matrix using Rodrigues' rotation formula\n    K = np.array([[0, -door_axis[2], door_axis[1]],\n                  [door_axis[2], 0, -door_axis[0]],\n                  [-door_axis[1], door_axis[0], 0]])  # Skew-symmetric matrix for door_axis\n    I = np.eye(3)  # Identity matrix\n    rotation_matrix = I + np.sin(angle_radians) * K + (1 - np.cos(angle_radians)) * np.dot(K, K)\n\n    # Step 4: Rotate each point in pc1\n    rotated_pc1 = np.dot(pc1_previous - pc2.mean(0), rotation_matrix.T) + pc2.mean(0)  # Apply rotation matrix to each point\n\n    # Step 5: compute the cost of how pc1 aligns with rotated_pc1.\n    cost = np.linalg.norm(pc1 - rotated_pc1, axis=1).sum()\n    return cost",
+    "blocks": [
+      {
+        "title": "Read the reference and candidate clouds",
+        "first": 3,
+        "last": 5,
+        "part": "door"
+      },
+      {
+        "title": "Fit the hinge axis with PCA",
+        "first": 7,
+        "last": 13,
+        "part": "hinge"
+      },
+      {
+        "title": "Construct the rotation matrix",
+        "first": 15,
+        "last": 23,
+        "part": "hinge"
+      },
+      {
+        "title": "Score the candidate against the rotated target",
+        "first": 25,
+        "last": 30,
+        "part": "door"
+      }
+    ]
+  },
+  "blade": {
+    "title": "Blade alignment prompt",
+    "file": "vlm_query/prompt_template.txt",
+    "line": 82,
+    "provenance": "Released prompt template for cutting cucumber",
+    "source": "def stage_?_subgoal_constraint1():\n    \"\"\"constraints: <\"sub-goal constraints\", \"the axis of the body of the cucumber\", \"the plane of the blade of the kitchen knife\", \"the axis of the body of the cucumber is perpendicular to the plane of the blade of the kitchen knife\"> (for cutting cucumber)\"\"\" \n    pc1 = get_point_cloud(\"the body of the cucumber\", -1)\n    pc2 = get_point_cloud(\"the blade of the kitchen knife\", -1)\n\n    # Calculate the axis of the the body of the cucumber (pc1)\n    # Compute the covariance matrix of the points in the point cloud\n    covariance_matrix_cucumber = np.cov(pc1.T)\n    # Get the eigenvalues and eigenvectors of the covariance matrix\n    eigenvalues_cucumber, eigenvectors_cucumber = np.linalg.eig(covariance_matrix_cucumber)\n    # The eigenvector corresponding to the largest eigenvalue is the axis of the body of the cucumber\n    cucumber_axis = eigenvectors_cucumber[:, np.argmax(eigenvalues_cucumber)]\n    if cucumber_axis[np.argmax(cucumber_axis)] < 0:\n      cucumber_axis = -cucumber_axis\n\n    # Calculate the normal vector of the plane of the blade of the kitchen knife (pc2)\n    covariance_matrix_knife = np.cov(pc2.T)\n    eigenvalues_knife, eigenvectors_knife = np.linalg.eig(covariance_matrix_knife)\n    # The eigenvector corresponding to the smallest eigenvalue is the normal vector of the surface\n    knife_surface_normal = eigenvectors_knife[:, np.argmin(eigenvalues_knife)]\n    if knife_surface_normal[np.argmax(knife_surface_normal)] < 0:\n      knife_surface_normal = -knife_surface_normal\n\n    # Normalize both vectors\n    cucumber_axis = cucumber_axis / np.linalg.norm(cucumber_axis)\n    knife_surface_normal = knife_surface_normal / np.linalg.norm(knife_surface_normal)\n    \n    # Compute the dot product between the cucumber axis and knife surface normal\n    dot_product = np.dot(cucumber_axis, knife_surface_normal)\n    \n    # cucumber_axis perpendicular to knife surface is to be parallel to the knife surface normal\n    cost = (1 - abs(dot_product)) * 5.\n    \n    return cost"
+  },
+  "above": {
+    "title": "Knife offset prompt",
+    "file": "vlm_query/prompt_template.txt",
+    "line": 117,
+    "provenance": "Released prompt template for cutting cucumber",
+    "source": "def stage_?_subgoal_constraint2():\n    \"\"\"constraints: <\"sub-goal constraints\", \"the center of the body of the cucumber\", \"the center of the body of the kitchen knife\", \"the center of the body of the cucumber is directly above the center of the body of the kitchen knife by 10cm\"> (for cutting cucumber)\"\"\"\n    pc1 = get_point_cloud(\"the body of the cucumber\", -1)\n    pc2 = get_point_cloud(\"the body of the kitchen knife\", -1)\n\n    # Compute the mean position of the body the cucumber and the body of the kitchen knife\n    body_of_cucumber_center = np.mean(pc1, axis=0)\n    body_of_knife_center = np.mean(pc2, axis=0)\n    \n    # Calculate the horizontal distance (x, y coordinates) between the centers\n    horizontal_distance = np.linalg.norm(body_of_cucumber_center[:2] - body_of_knife_center[:2])\n    \n    # Calculate the center of the body of the knife center should be 20 cm above the center of the body of the cucumber\n    vertical_distance = body_of_knife_center[2] - 0.1 - body_of_cucumber_center[2]\n    \n    cost = abs(vertical_distance) + horizontal_distance\n    \n    return cost"
+  }
+}

@@ -1,0 +1,101 @@
+{
+  "fridge": [
+    {
+      "asset": "fridge/closed-rgb.webp",
+      "time": 0.4
+    },
+    {
+      "asset": "omni-frames/fridge-2.webp",
+      "time": 1.5
+    },
+    {
+      "asset": "fridge/open-rgb.webp",
+      "time": 3.7
+    },
+    {
+      "asset": "omni-frames/fridge-4.webp",
+      "time": 4.6
+    }
+  ],
+  "pen": [
+    {
+      "asset": "omni-frames/pen-1.webp",
+      "time": 0.7
+    },
+    {
+      "asset": "omni-frames/pen-2.webp",
+      "time": 3.6
+    },
+    {
+      "asset": "omni-frames/pen-3.webp",
+      "time": 6.8
+    },
+    {
+      "asset": "omni-frames/pen-4.webp",
+      "time": 9.4
+    }
+  ],
+  "typing": [
+    {
+      "asset": "omni-frames/typing-1.webp",
+      "time": 1.0
+    },
+    {
+      "asset": "omni-frames/typing-2.webp",
+      "time": 3.35
+    },
+    {
+      "asset": "omni-frames/typing-3.webp",
+      "time": 4.9
+    },
+    {
+      "asset": "omni-frames/typing-4.webp",
+      "time": 5.85
+    }
+  ],
+  "carrot": [
+    {
+      "asset": "omni-frames/carrot-1.webp",
+      "time": 1.8
+    },
+    {
+      "asset": "omni-frames/carrot-2.webp",
+      "time": 4.6
+    },
+    {
+      "asset": "omni-frames/carrot-3.webp",
+      "time": 6.15
+    },
+    {
+      "asset": "omni-frames/carrot-4.webp",
+      "time": 7.3
+    }
+  ],
+  "fridgeOpening": [
+    {
+      "progress": 0,
+      "time": 1.5,
+      "asset": "omni-frames/fridge-2.webp"
+    },
+    {
+      "progress": 0.24,
+      "time": 3.05,
+      "asset": "omni-frames/fridge-opening-1.webp"
+    },
+    {
+      "progress": 0.44,
+      "time": 3.25,
+      "asset": "omni-frames/fridge-opening-2.webp"
+    },
+    {
+      "progress": 0.67,
+      "time": 3.45,
+      "asset": "omni-frames/fridge-opening-3.webp"
+    },
+    {
+      "progress": 1,
+      "time": 3.7,
+      "asset": "fridge/open-rgb.webp"
+    }
+  ]
+}

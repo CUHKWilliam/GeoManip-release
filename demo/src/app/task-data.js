@@ -1,0 +1,56 @@
+const dataCache = new Map();
+
+async function read(path) {
+  const response = await fetch(`assets/workbench/${path}`);
+  if (!response.ok) throw new Error(`Could not load ${path}.`);
+  return response.json();
+}
+
+export function loadWorkbench(task, platform) {
+  if (!dataCache.has(task.id)) {
+    dataCache.set(task.id, (async () => {
+      if (platform === "meta") return read(`${task.id}/task.json`);
+      const [vision, costs] = await Promise.all([read(`${task.id}/vision.json`), read(`${task.id}/costs.json`)]);
+      const stages = task.phases.map((phase, index) => ({ ...phase, motion: vision.motion[index],
+        programs: costs.costs[index], action: index === 0 && task.id !== "typing" ? "grasp" : undefined }));
+      return { platform, perception: vision.perception, fixture: costs.fixture, stages };
+    })().catch((error) => {
+      dataCache.delete(task.id);
+      throw error;
+    }));
+  }
+  return dataCache.get(task.id);
+}
+
+export function prepareWorkbench(task, data, repository, sources) {
+  const meta = data.platform === "meta";
+  const programURL = meta ? `${repository}vlm_query/${data.case}/` : `assets/workbench/${task.id}/costs.py`;
+  const exportSource = (program, key, title) => {
+    const length = program.source.split("\n").length;
+    const url = meta ? programURL + program.file : programURL;
+    sources[key] = { title, source: program.source, url, line: 1,
+      provenance: meta ? "Released GeoManip code for this Meta-World task." :
+        "Executable reconstruction using the task geometry and relations in the paper.",
+      blocks: [{ title, first: 1, last: length }] };
+    return { ...program, key, title };
+  };
+
+  const perception = { ...data.perception, platform: data.platform,
+    parts: data.perception.parts.map((part, index) => part.source ?
+      { ...part, program: exportSource(part, `mask-${task.id}-${index}`, `Refine ${part.label}`) } : part) };
+  const stages = data.stages.map((phase) => {
+    const released = phase.record?.functions ?? [];
+    const names = phase.programs ?? released.filter(({ kind }) => kind === "subgoal");
+    const programs = names.map((f) => exportSource(f, `${task.id}-${f.name}`, f.title ?? phase.title));
+    const path = released.find(({ kind }) => kind === "path");
+    const pathProgram = path ? exportSource(path, `${task.id}-${path.name}`, "Published path constraint") : undefined;
+    return { ...phase, programs, pathProgram, frame: task.id,
+      parts: phase.parts ?? perception.parts.map(({ label }) => label),
+      note: phase.note ?? (phase.action ? "Run the published grasp or release command." :
+        "Evaluate the released constraint on the registered Meta-World geometry."),
+      code: [...programs.map(({ key }) => key), ...(pathProgram ? [pathProgram.key] : []),
+        "parser", meta ? "mw_register" : "segment", "path_solver", meta ? "mw_interpolation" : "queue"] };
+  });
+  return { platform: data.platform, fixture: data.fixture, perception, stages,
+    video: meta ? `${task.id}.mp4` : `workbench/${task.id}/motion.mp4` };
+}

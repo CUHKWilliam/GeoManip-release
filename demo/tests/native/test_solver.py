@@ -1,0 +1,108 @@
+"""Regression tests for the shipped constraint programs and numerical adapters."""
+
+import json
+from pathlib import Path
+import sys
+import unittest
+import warnings
+
+import numpy as np
+from scipy.spatial.transform import Rotation
+
+ROOT = Path(__file__).resolve().parents[2]
+ASSETS = ROOT / "public/assets"
+sys.path.insert(0, str(ROOT / "src/python"))
+from cost_runtime import evaluate
+from subgoal_solver import solve_workbench_goal
+from waypoint_solver import configure_waypoint_solver
+
+
+def load(name):
+    return json.loads((ASSETS / name).read_text())
+
+
+def call(function, payload):
+    return json.loads(function(json.dumps(payload), None))
+
+
+class WorkbenchTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.solve_path = staticmethod(configure_waypoint_solver((ASSETS / "fridge/path-source.json").read_text()))
+
+    def check_path(self, payload):
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", "Gimbal lock detected")
+            result = call(self.solve_path, payload)
+        self.assertTrue(result["accepted"])
+        points = np.asarray(result["solution"])
+        self.assertGreater(len(points), 1)
+        self.assertTrue(np.isfinite(points).all())
+        self.assertEqual(points.shape[1], 8)
+        np.testing.assert_allclose(points[0, :3], payload["start"][:3], atol=1e-6)
+        if "goal" in payload:
+            np.testing.assert_allclose(points[-1, :3], payload["goal"][:3], atol=1e-6)
+        return result
+
+    def test_fridge_hinge_and_waypoints(self):
+        functions = load("omni-source.json")
+        data = load("fridge/sam/candidates.json")
+        mask = call(evaluate, {"type": "mask", "source": functions["hinge_mask"]["source"],
+                               "width": 480, "height": 480, "runs": data["hingeDoorRuns"]})
+        self.assertEqual(mask["pixels"], 242)
+        path_source = (ASSETS / "fridge-hinge-path.py").read_text()
+        approach = self.check_path({"type": "fridge-path", "stage": "approach",
+            "candidate": {"center": [.07, 0, 0], "approach": [-1, 0, 0], "binormal": [0, 1, 0]},
+            "start": [.57, .28, .55, 0, 0, 0, 1], "pathSource": path_source})
+        start = approach["solution"][-1][:7]
+        opening = self.check_path({"type": "fridge-path", "stage": "open", "stageNumber": 3,
+                                   "start": start, "angle": 65, "pathSource": path_source})
+        end = opening["solution"][-1]
+        angle = np.degrees(np.arctan2(end[1], end[0]) - np.arctan2(start[1], start[0]))
+        self.assertAlmostEqual(angle, 65, places=4)
+        self.assertLess(opening["maxError"], .005)
+
+    def test_omni_reconstructed_tasks(self):
+        for name in ("pen", "typing", "carrot"):
+            with self.subTest(task=name):
+                case = load(f"workbench/{name}/costs.json")
+                fixture = case["fixture"]
+                start = fixture["start"]
+                for number, stage in enumerate(case["costs"], start=1):
+                    for program in stage:
+                        result = call(solve_workbench_goal, {"platform": "omni", "fixture": fixture,
+                                                           "start": start, "program": program})
+                        self.assertLess(result["value"], .001)
+                        plan = self.check_path({"type": "workbench-path", "stage": "workbench", "platform": "omni",
+                                                "start": start, "goal": result["goal"]})
+                        start = plan["solution"][-1][:7]
+                        if name == "pen" and number >= 2:
+                            self.assertIn("perpendicularity_cost", program["source"])
+                            axis = Rotation.from_quat(start[3:]).apply([1, 0, 0])
+                            np.testing.assert_allclose(axis, [0, 0, 1], atol=.01)
+
+    def test_meta_world_captured_tasks(self):
+        for name in ("shelf-place", "button-top", "button-side", "handle-press"):
+            with self.subTest(task=name):
+                case = load(f"workbench/{name}/task.json")
+                start = case["fixture"]["start"]
+                for part in case["perception"]["parts"]:
+                    mask = call(evaluate, {"type": "mask", "source": part["source"], "width": 320, "height": 240,
+                                           "runs": part["runs"]})
+                    self.assertEqual(mask["pixels"], part["pixels"])
+                for stage in case["stages"]:
+                    record = stage["record"]
+                    program = next(f for f in record["functions"] if f["kind"] == "subgoal")
+                    path = next((f for f in record["functions"] if f["kind"] == "path"), {})
+                    goal = call(solve_workbench_goal, {"platform": "meta", "fixture": case["fixture"],
+                                    "record": {**record, "action": stage["action"]}, "program": program,
+                                    "start": start, "measured": stage["measured"]})
+                    plan = self.check_path({"type": "workbench-path", "stage": "workbench", "platform": "meta",
+                                    "start": start, "goal": goal["goal"], "parts": record["snapshots"]["latest"],
+                                    "moving": record["moving"], "pathSource": path.get("source"),
+                                    "pathName": path.get("name")})
+                    start = plan["solution"][-1][:7]
+
+
+if __name__ == "__main__":
+    unittest.main()

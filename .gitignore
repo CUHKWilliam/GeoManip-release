@@ -8,4 +8,10 @@
 *.jpg
 *.ply
 *.pcd
+__pycache__/
+*.py[cod]
 
+# Bundled research inputs and reference media.
+!/demo/public/assets/**/*.mp4
+!/demo/public/assets/**/*.png
+!/reproduction/inputs/**/*.png

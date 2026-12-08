@@ -1,0 +1,7 @@
+/dist/
+/node_modules/
+/.venv/
+/.cache/
+/test-results/
+/playwright-report/
+/.build-*/

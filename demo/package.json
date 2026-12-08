@@ -1,0 +1,18 @@
+{
+  "name": "geomanip-demo-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Executable browser companion for the GeoManip paper.",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "serve": "python3 -m http.server 8765 --bind 127.0.0.1 --directory dist",
+    "dev": "npm run build && npm run serve",
+    "check": "node tools/check.mjs && node --test tests/*.test.mjs",
+    "test:native": "python -m unittest discover -s tests/native -v",
+    "test:browser": "playwright test",
+    "test": "npm run check && npm run test:native && npm run test:browser"
+  },
+  "devDependencies": { "@playwright/test": "1.65.2" }
+}
