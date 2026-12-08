@@ -1,6 +1,7 @@
 import numpy as np
 from scipy.optimize import dual_annealing, minimize
 from scipy.interpolate import RegularGridInterpolator
+from geomanip.geometry import get_collision_cost
 import copy
 import time
 import transform_utils as T
@@ -17,16 +18,6 @@ from utils import (
     transform_keypoints,
     transform_geometry,
 )
-
-def get_collision_cost(part_to_pts_dict_3d, moving_part_names, occlusion_func, cropped=True):
-    moving_points = []
-    for part in moving_part_names:
-        # if "binormal" in part or "approach" in part:
-        #     continue
-        moving_points.append(part_to_pts_dict_3d[-1][part])
-    moving_points = np.concatenate(moving_points, axis=0)
-    collision = occlusion_func(moving_points.copy(), cropped=cropped)
-    return collision.sum()
 
 from scipy.spatial.transform import Rotation as R
 # ====================================
@@ -132,7 +123,6 @@ def objective(opt_vars,
     return cost
 
 from utils import _center_geometry
-import open3d as o3d
 
 class PathSolver:
     """

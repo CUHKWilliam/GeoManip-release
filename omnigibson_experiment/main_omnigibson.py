@@ -5,7 +5,6 @@ import os
 import argparse
 from og_environment import OGEnv 
 from constraint_generation import GeometricAndCodeGenerator
-from ik_solver import IKSolver
 from subgoal_solver import SubgoalSolver
 from path_solver import PathSolver
 from visualizer import Visualizer
@@ -49,7 +48,7 @@ class Main:
         torch.manual_seed(self.config['seed'])
         torch.cuda.manual_seed(self.config['seed'])
         # initialize constraint generator
-        self.geometric_and_code_generator = GeometricAndCodeGenerator(global_config['constraint_generator'])
+        self.constraint_generator = GeometricAndCodeGenerator(global_config['constraint_generator'])
         # initialize environment
         self.env = OGEnv(global_config['env'], scene_file, verbose=False)
         # initialize geometry parser
@@ -75,25 +74,17 @@ class Main:
                 link_dict["base_link"].mass = obj.get_init_info()['args']['mass']
             
     def perform_task(self, instruction, task_dir=None, hint=""):
-        self.task_dir = task_dir
         self.env.reset()
-        cam_obs = self.env.get_cam_obs()
-        rgb = cam_obs[self.cam_id]['rgb']
-        # ====================================================================================
-        # 1. Task decompositions, flow control generation and geometric constraint generation
-        # ====================================================================================
-        object_to_segment = self.constraint_generator.task_decomposition_and_geometric_constraint_generation(rgb, instruction, task_dir=task_dir, hint=hint)
-
-        # ====================================================================================
-        # 2. Geometry Parser
-        # ====================================================================================
-        self.env.register_geometry(object_to_segment, task_dir)
-        self.register_moving_part_names(grasp=False)
-
-        # ====================================================================================
-        # 3. Cost function generation
-        # ====================================================================================
-        fns_dict = {
+        utils.ENV = self.env
+        generator = self.constraint_generator
+        if task_dir is None or not os.path.isfile(os.path.join(task_dir, "metadata.json")):
+            rgb = self.env.get_cam_obs()[self.cam_id]["rgb"]
+            generator.task_decomposition_and_geometric_constraint_generation(
+                rgb, instruction, task_dir=task_dir, hint=hint
+            )
+            task_dir = generator.task_dir
+        self.task_dir = task_dir
+        bindings = {
             "get_point_cloud": get_point_cloud,
             "grasp": grasp_all_candidates,
             "release": release,
@@ -101,13 +92,12 @@ class Main:
             "np": np,
             "mask_to_pc": mask_to_pc,
         }
-        self.constraint_fns, self.constraint_fns_code = self.constraint_generator.cost_fns_generation(fns_dict, task_dir=task_dir)
-
-        # ====================================================================================
-        # 4. Execution
-        # ====================================================================================
+        self.constraint_fns, self.constraint_fns_code = generator.cost_fns_generation(bindings, task_dir=task_dir)
+        self.program_info = generator.program_info
+        self.env.register_geometry(self.program_info["object_to_segment"], self.task_dir)
+        self.register_moving_part_names(grasp=False)
         self.execute()
-    
+
     def execute(self, ):
         # main loop
         self.last_sim_step_counter = -np.inf

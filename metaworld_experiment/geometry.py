@@ -3,6 +3,9 @@
 import numpy as np
 from mujoco_py import const
 
+import utils
+from geomanip.geometry import process_point_cloud, read_part_cloud
+
 
 # Each geometry comes from the corresponding released Meta-World XML asset.
 PART_GEOMETRY = {
@@ -54,22 +57,5 @@ def simulator_mask(env, description, segmentation, points):
     return mask
 
 
-def process_point_cloud(pc):
-    pc = pc[np.logical_not(np.isnan(pc).any(-1))]
-    # pcd = o3d.geometry.PointCloud()
-    # pcd.points = o3d.utility.Vector3dVector(pc)
-    # pc = np.asarray(pcd.remove_radius_outlier(nb_points=5, radius=0.02)[0].points)
-    return pc
-
-
 def get_point_cloud(obj_description, timestamp=-1):
-    import utils as utils
-    if utils.ENV.part_to_pts_dict_simulation is not None:
-        part_to_pts_dict = utils.ENV.part_to_pts_dict_simulation.copy()
-    else:
-        part_to_pts_dict = utils.ENV.part_to_pts_dict.copy()
-    if abs(timestamp) > len(part_to_pts_dict):
-        pc = part_to_pts_dict[-1][obj_description]
-    else:
-        pc = part_to_pts_dict[timestamp][obj_description]
-    return pc
+    return read_part_cloud(utils.ENV, obj_description, timestamp)

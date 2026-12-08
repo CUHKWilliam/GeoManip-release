@@ -17,7 +17,7 @@ from utils import (
 from scipy.spatial.transform import Rotation as R
 hist_cost = 1e10
 opt_pose_global = None
-from path_solver import get_collision_cost
+from geomanip.geometry import get_collision_cost
 
 def objective(opt_vars,
             og_bounds,
@@ -295,6 +295,8 @@ class SubgoalSolver:
         else:
             init_sol = normalize_vars(ee_pose_euler, og_bounds)  # start from the current pose
             from_scratch = True
+        if pos_only:
+            init_sol = np.clip(init_sol, *np.asarray(bounds).T)
 
         # ====================================
         # = other setup

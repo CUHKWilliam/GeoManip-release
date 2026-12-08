@@ -12,6 +12,8 @@ PROMPT = "vlm_query/prompt_template.txt"
 SAFE = "vlm_query/open_safe_boxs/stage_2_target_constraints.txt"
 EDGE = "vlm_query/open_safe_boxs/program_segm_the-hinge-of-the-safe-box.txt"
 GENERATOR = "constraint_generation.py"
+BASELINE_URL = "https://github.com/CUHKWilliam/GeoManip-release/blob/34e5c859534bbf93e777f73483e99416ee559566/"
+REFACTORED_FILES = {OG, GENERATOR, "geometry_parser.py", "path_solver.py", "utils.py"}
 
 # These ranges keep the original Python intact while grouping the statements
 # that produce each geometry or solver output in the workbench.
@@ -93,8 +95,11 @@ def geometry_blocks(entry, specs):
 
 def excerpt(title, file, first, last, provenance="Released implementation"):
     lines = (RELEASE / file).read_text().splitlines()
-    return {"title": title, "file": file, "line": first, "provenance": provenance,
-            "source": "\n".join(lines[first - 1:last])}
+    entry = {"title": title, "file": file, "line": first, "provenance": provenance,
+             "source": "\n".join(lines[first - 1:last])}
+    if file in REFACTORED_FILES:
+        entry.update(url=BASELINE_URL + file, linkText="View original release source")
+    return entry
 
 
 def function(title, file, name, provenance="Released implementation"):
@@ -124,7 +129,7 @@ def main():
         "path_solver": function("Optimize the intermediate poses", "path_solver.py", "solve"),
         "interpolation": function("Interpolate waypoint poses", OG, "process_path"),
         "execute": function("Execute the stage sequence", OG, "execute"),
-        "queue": excerpt("OmniGibson plans, queues, then executes", OG, 120, 138),
+        "queue": function("OmniGibson plans, queues, then executes", OG, "execute"),
         "hinge_mask": function("Segment the rotation axis · right-edge mask", EDGE, "segment_object",
                                "The fridge prompt selects the right door edge. This matching generated edge program is released with the safe-box task."),
         "release": function("Execute the release", OG, "execute_release_action"),

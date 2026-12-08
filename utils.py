@@ -1,7 +1,7 @@
+import copy
 import os
 import numpy as np
 from numba import njit
-import open3d as o3d
 import datetime
 import scipy.interpolate as interpolate
 from scipy.spatial.transform import Slerp
@@ -9,8 +9,10 @@ from scipy.spatial.transform import Rotation as R
 from scipy.spatial.transform import RotationSpline
 import transform_utils as T
 import yaml
-import cv2
-import base64
+
+from geomanip.geometry import get_collision_cost
+from geomanip.programs import exec_safe, load_functions_from_txt
+from geomanip.vlm import encode_image, parse_prompt, query_vlm_model
 
 
 # ===============================================
@@ -66,7 +68,7 @@ def transform_keypoints(transform, keypoints, movable_mask):
     if movable_mask.sum() > 0:
         transformed_keypoints[movable_mask] = np.dot(keypoints[movable_mask], transform[:3, :3].T) + transform[:3, 3]
     return transformed_keypoints
-import copy
+
 def transform_geometry(transform, part_pts_dict, moving_part_names, pos_only=False):
     import utils
     part_pts_dict_latest = copy.deepcopy(part_pts_dict[-1])
@@ -231,48 +233,6 @@ def merge_dicts(dicts):
         for k, v in d.items()
     }
     
-def exec_safe(code_str, gvars=None, lvars=None):
-    banned_phrases = ['import', '__']
-    # for phrase in banned_phrases:
-        # assert phrase not in code_str
-
-    if gvars is None:
-        gvars = {}
-    if lvars is None:
-        lvars = {}
-    empty_fn = lambda *args, **kwargs: None
-    custom_gvars = merge_dicts([
-        gvars,
-        {'exec': empty_fn, 'eval': empty_fn}
-    ])
-    try:
-        exec(code_str, custom_gvars, lvars)
-    except Exception as e:
-        print(f'Error executing code:\n{code_str}')
-        raise e
-    
-
-def load_functions_from_txt(txt_path, function_dict, return_code=False):
-    if txt_path is None:
-        return []
-    # load txt file
-    with open(txt_path, 'r') as f:
-        functions_text = f.read()
-    # execute functions
-    gvars_dict = {
-        'np': np,
-    }  # external library APIs
-    gvars_dict.update(function_dict)
-    lvars_dict = dict()
-    exec_safe(functions_text, gvars=gvars_dict, lvars=lvars_dict)
-    if "__doc__" in lvars_dict.keys():
-        lvars_dict.pop("__doc__")
-    funcs = list(lvars_dict.values())
-    if return_code:
-        return {"func": funcs, "code": functions_text}
-    else:
-        return funcs
-
 @njit(cache=True, fastmath=True)
 def angle_between_rotmat(P, Q):
     R = np.dot(P, Q.T)
@@ -453,6 +413,8 @@ def farthest_point_sampling(pc, num_points):
     Use o3d farthest point sampling.
     """
     assert pc.ndim == 2 and pc.shape[1] == 3, "pc must be a (N, 3) numpy array"
+    import open3d as o3d
+
     pcd = o3d.geometry.PointCloud()
     pcd.points = o3d.utility.Vector3dVector(pc)
     downpcd_farthest = pcd.farthest_point_down_sample(num_points)
@@ -473,6 +435,7 @@ def grasp(name):
     segm_pts_3d = part_to_pts_dict[name]
     rgbs = env.last_cam_obs[1]['rgb']
     pts_3d = env.last_cam_obs[1]['points']
+
     pcd_debug = o3d.geometry.PointCloud()
     pcd_debug.points = o3d.utility.Vector3dVector(pts_3d.reshape(-1, 3))
     pcd_debug.colors = o3d.utility.Vector3dVector(rgbs.reshape(-1, 3) / 255.)
@@ -628,36 +591,9 @@ def grasp(name):
     return {
         "subgoal_pose": np.concatenate([target_position, target_quat]),
     }
-# Function to encode the image
-def encode_image(image_path):
-    with open(image_path, "rb") as image_file:
-        return base64.b64encode(image_file.read()).decode('utf-8')
-
-def parse_prompt(prompt_path, prompt):
-    prompts = prompt.split("<IMAGE>")
-    contents = []
-    for i in range(len(prompts)):
-        a_prompt = prompts[i]
-        a_prompt_text = a_prompt.split("</IMAGE>")[-1]
-        a_prompt_img_path = os.path.join(prompt_path, a_prompt.split("</IMAGE>")[0])
-        if i > 0:
-            if os.path.exists(a_prompt_img_path):
-                base64_image = encode_image(a_prompt_img_path)
-                contents.append(
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}
-                    }
-                )
-        contents.append(
-            {
-                "type": "text",
-                "text": a_prompt_text,
-            }
-        )
-    return contents
-    
 def draw_arrow(pcd, start, end, color=np.array([1, 1, 0])):
+    import open3d as o3d
+
     pts = np.linspace(start, end, num=50)
     pcs = np.asarray(pcd.points)
     cols = np.asarray(pcd.colors)
@@ -667,8 +603,6 @@ def draw_arrow(pcd, start, end, color=np.array([1, 1, 0])):
     pcd.colors = o3d.utility.Vector3dVector(cols)
     return pcd
     
-from scipy.spatial.transform import Rotation as R
-
 def grasp_all_candidates(name):
     env = ENV
     if name == "":
@@ -681,6 +615,7 @@ def grasp_all_candidates(name):
     segm_pts_3d = part_to_pts_dict[name]
     rgbs = env.last_cam_obs[1]['rgb']
     pts_3d = env.last_cam_obs[1]['points']
+
     pcd_debug = o3d.geometry.PointCloud()
     pcd_debug.points = o3d.utility.Vector3dVector(pts_3d.reshape(-1, 3))
     pcd_debug.colors = o3d.utility.Vector3dVector(rgbs.reshape(-1, 3) / 255.)
@@ -758,44 +693,6 @@ def grasp_all_candidates(name):
         "subgoal_poses": subgoal_poses,
         "pcd_debug": pcd_debug
     }
-# Function to encode the image
-def encode_image(image_path):
-    image = cv2.imread(image_path)
-    image = cv2.resize(image.copy(), (image.shape[1] // 2, image.shape[0] // 2))
-    max_width, max_height = 100, 100
-    f1 = max_width / image.shape[1]
-    f2 = max_height / image.shape[0]
-    f = min(f1, f2)  # resizing factor
-    dim = (int(image.shape[1] * f), int(image.shape[0] * f))
-    image = cv2.resize(image.copy(), dim)
-    cv2.imwrite('segm_tmp.png', image)
-    with open('segm_tmp.png', "rb") as image_file:
-        return base64.b64encode(image_file.read()).decode('utf-8')
-
-def parse_prompt(prompt_path, prompt):
-    prompts = prompt.split("<IMAGE>")
-    contents = []
-    for i in range(len(prompts)):
-        a_prompt = prompts[i]
-        a_prompt_text = a_prompt.split("</IMAGE>")[-1]
-        a_prompt_img_path = os.path.join(prompt_path, a_prompt.split("</IMAGE>")[0])
-        if i > 0:
-            if os.path.exists(a_prompt_img_path):
-                base64_image = encode_image(a_prompt_img_path)
-                contents.append(
-                    {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}
-                    }
-                )
-        contents.append(
-            {
-                "type": "text",
-                "text": a_prompt_text,
-            }
-        )
-    return contents
-    
 def _center_geometry(ee_pose, part_to_pts_dict_3d_original, moving_part_names, pos_only=False):
     part_to_pts_dict_3d = copy.deepcopy(part_to_pts_dict_3d_original)
     if len(ee_pose[3:]) == 3:
@@ -813,7 +710,6 @@ def _center_geometry(ee_pose, part_to_pts_dict_3d_original, moving_part_names, p
             part_to_pts_dict2_3d[key] = part_to_pts_dict_3d[-1][key]
     part_to_pts_dict_3d[-1] = part_to_pts_dict2_3d
     return part_to_pts_dict_3d
-from path_solver import get_collision_cost
 
 def voxelize_pcs(pcs):
     pcs = pcs[np.logical_not(np.isnan(pcs).any(-1))]
@@ -872,8 +768,9 @@ def select_grasp_with_constraints(subgoal_poses, constraints, occlusion_func=Non
     subgoal_pose = subgoal_poses[np.argmin(costs)]
     return subgoal_pose
 
-from openai import OpenAI
 def query_GPT(query):
+    import cv2
+    from openai import OpenAI
     env = ENV
     rgb = env.get_cam_obs(use_last=False)[1]['rgb']
     client = OpenAI()
@@ -884,7 +781,7 @@ def query_GPT(query):
     contents += [
         {
             "type": "image_url",
-            "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}
+            "image_url": {"url": f"data:image/png;base64,{base64_image}"}
         },
         {
             "type": "text",
@@ -905,24 +802,3 @@ def query_GPT(query):
     )
     reply = completion.choices[0].message.content
     return reply
-
-def query_vlm_model(client, model, messages, temperature, top_p, stream=False):
-    if "o1" not in model:
-        completion = client.chat.completions.create(
-                model=model,
-                messages=messages,
-                temperature=temperature,
-                top_p=top_p,
-                stream=stream
-            )
-    else:
-        completion = client.chat.completions.create(
-                model=model,
-                messages=messages,
-                stream=stream
-            )
-    if not stream:
-        reply = completion.choices[0].message.content
-        return reply
-    else:
-        return completion

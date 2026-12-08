@@ -11,7 +11,7 @@ from pathlib import Path
 import imageio.v2 as imageio
 import numpy as np
 from metaworld.envs import ALL_V2_ENVIRONMENTS_GOAL_OBSERVABLE
-from metaworld_experiment.main_mw import Main
+from metaworld_experiment.cached_runner import CachedTaskRunner
 
 SOURCE = Path(os.environ.get("GEOMANIP_UPSTREAM", Path(__file__).resolve().parents[2])).resolve()
 REFERENCE_RELEASE = "34e5c859534bbf93e777f73483e99416ee559566"
@@ -57,7 +57,7 @@ def main():
     config = SOURCE / "metaworld_experiment/configs/config.yaml"
     random.seed(args.seed)
     np.random.seed(args.seed)
-    executor = Main(config)
+    executor = CachedTaskRunner(config)
     executor.camera = args.camera
     executor.resolution = (320, 240)
     env_name = f"{TASKS[args.task]}-v2-goal-observable"
@@ -81,10 +81,10 @@ def main():
 
             capture = InspectionCapture(executor, output, program)
             final_stage_success, horizon_exceeded = capture.capture(
-                lambda: executor._execute(program, seed=args.seed)
+                lambda: executor.execute(program, seed=args.seed)
             )
         else:
-            final_stage_success, horizon_exceeded = executor._execute(program, seed=args.seed)
+            final_stage_success, horizon_exceeded = executor.execute(program, seed=args.seed)
         success_steps = [step for step, (success, _) in enumerate(env.step_metrics, 1)
                          if success]
         video = None

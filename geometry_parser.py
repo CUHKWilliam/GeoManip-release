@@ -1,13 +1,14 @@
 import numpy as np
-from groundingdino.util.inference import load_model, load_image, predict, annotate
+from groundingdino.util.inference import load_model, load_image, predict
 import torch
 from torchvision.ops import box_convert
-import base64
 from openai import OpenAI
-from utils import exec_safe
 from segment_anything import sam_model_registry, SamAutomaticMaskGenerator
 import os
-from utils import *
+import utils
+from geomanip.geometry import process_point_cloud, read_part_cloud
+from geomanip.programs import exec_safe
+from geomanip.vlm import encode_image, parse_prompt, query_vlm_model
 from skimage.measure import label as Label
 import cv2
 
@@ -40,30 +41,28 @@ SEGM_PROMPT2 = '''
         return mask_output
     Please directly output the code without explanations. Complete the comment in the code. Remove import lines since they will be manually imported later.'''
 
-def process_point_cloud(pc):
-    pc = pc[np.logical_not(np.isnan(pc).any(-1))]
-    # pcd = o3d.geometry.PointCloud()
-    # pcd.points = o3d.utility.Vector3dVector(pc)
-    # pc = np.asarray(pcd.remove_radius_outlier(nb_points=5, radius=0.02)[0].points)
-    return pc
-
 def get_point_cloud(obj_description, timestamp=-1):
-    import utils as utils
-    if utils.ENV.part_to_pts_dict_simulation is not None:
-        part_to_pts_dict = utils.ENV.part_to_pts_dict_simulation.copy()
-    else:
-        part_to_pts_dict = utils.ENV.part_to_pts_dict.copy()
-    if abs(timestamp) > len(part_to_pts_dict):
-        pc = part_to_pts_dict[-1][obj_description]
-    else:
-        pc = part_to_pts_dict[timestamp][obj_description]
-    return pc
+    return read_part_cloud(utils.ENV, obj_description, timestamp)
+
 
 gvars_dict = {
     'np': np,
     'cv2': cv2,
 }
 class GeometryParser:
+    def _refine_mask(self, mask, code):
+        bindings = {}
+        exec_safe(code, gvars_dict, bindings)
+        erode_amount = int(np.sqrt(mask.sum()) * self.erode_ratio)
+        if erode_amount > 0:
+            kernel = np.ones((erode_amount, erode_amount), dtype=np.uint8)
+            mask = cv2.erode(mask.astype(np.uint8), kernel) > 0
+        labels = Label(np.asarray(bindings["segment_object"](mask), dtype=bool))
+        sizes = np.bincount(labels.ravel())[1:]
+        if not sizes.size:
+            return np.zeros_like(labels, dtype=bool)
+        return labels == sizes.argmax() + 1
+
     def __init__(self, config):
         self.temperature = config['temperature']
         self.top_p = config['top_p']
@@ -181,7 +180,7 @@ class GeometryParser:
                 contents.append(
                         {
                         "type": "image_url",
-                            "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}
+                            "image_url": {"url": f"data:image/png;base64,{base64_image}"}
                         }
                     )
                 contents.append(
@@ -231,8 +230,6 @@ class GeometryParser:
             if mask_indice.strip() != "gt":
                 mask_indice = int(code.split("\n")[0].split(":")[1])
             
-        lvars = {}
-        exec_safe(code, gvars_dict, lvars)
         if mask_indice != "gt":
             mask = masks[mask_indice]
         else:
@@ -241,26 +238,12 @@ class GeometryParser:
         mask = mask[:H, W//2:, 0] > 0
         if mask[0, 0] and mask[0, W // 2 - 1] and mask[H - 1, 0] and mask[H - 1, W // 2 - 1] and np.logical_not(mask).sum() > 10:
             mask = np.logical_not(mask)
-        ## TODO: erode the mask a little bit to prevent projecting to the background
-        erode_amount = (int(np.sqrt(mask.sum()) * self.erode_ratio))
-        if erode_amount > 0:
-            eroded_mask = cv2.erode(mask.astype(np.uint8), np.ones((erode_amount, erode_amount), np.uint8))
-            mask = eroded_mask > 0
-        segm = lvars['segment_object'](mask)
-        labels = Label(segm)
-        try:
-            segm = labels == np.argmax(np.bincount(labels.flat)[1:]) + 1
-        except:
-            import ipdb;ipdb.set_trace()
-        segm = (segm > 0) * 255
-        
+        segm = self._refine_mask(mask, code).astype(np.uint8) * 255
+
         segm2 = np.zeros((image_source.shape[0], image_source.shape[1]))
         if segm.shape[0] != min(int(box[3]) + margin, h - 1) - max(int(box[1]) - margin, 0) or segm.shape[1] != min(int(box[2]) + margin, w - 1) -  max(int(box[0]) - margin, 0):
             segm = cv2.resize(segm.astype(np.uint8).copy(), (min(int(box[2]) + margin, w - 1) -  max(int(box[0]) - margin, 0), min(int(box[3]) + margin, h - 1) - max(int(box[1]) - margin, 0) ))
         segm2[max(int(box[1]) - margin, 0): min(int(box[3]) + margin, h - 1), max(int(box[0]) - margin, 0): min(int(box[2]) + margin, w - 1)] = segm
-        ## TODO: for debug
-        cv2.imwrite(
-            "debug2.png", (segm2 > 0).astype(np.uint8) * 255)
         return segm2
 
     def query_segment(self, segm_mask, part_description):
@@ -279,7 +262,7 @@ class GeometryParser:
         contents.append(
                 {
                 "type": "image_url",
-                    "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"}
+                    "image_url": {"url": f"data:image/png;base64,{base64_image}"}
                 }
         )
         contents.append(
@@ -297,34 +280,4 @@ class GeometryParser:
         client = OpenAI()
         reply = query_vlm_model(client, self.vlm_model, messages, self.temperature, self.top_p)
         code = reply.split("python\n")[1].replace("import numpy as np", "").replace("```", "")
-        lvars = {}
-        exec_safe(code, gvars_dict, lvars)
-        ## TODO: erode the mask a little bit to prevent projecting to the background
-        erode_amount = (int(np.sqrt(segm_mask.sum()) * self.erode_ratio))
-        eroded_mask = cv2.erode(segm_mask.astype(np.uint8), np.ones((erode_amount, erode_amount), np.uint8))
-        segm_mask = eroded_mask > 0
-        try:
-            segm = lvars['segment_object'](segm_mask)
-        except:
-            import ipdb;ipdb.set_trace()
-        labels = Label(segm)
-        segm = labels == np.argmax(np.bincount(labels.flat)[1:]) + 1
-        segm = segm > 0
-        return segm, code
-
-if __name__ == "__main__":
-    config = {
-        "temperature": 0.1,
-        "top_p": 0.1,
-        "margin_ratio": 0.1,
-        "box_threshold": 0.3,
-        "text_threshold": 0.2,
-    }
-    segmentor = Segmentor(config=config)
-    mask = segmentor.segment("the body of the cup", image_path="./cup.png", rekep_program_dir="./tmp")
-    mask = np.repeat(mask[:, :, None], repeats=3, axis=-1)
-    mask[:, :, 1:] = 0
-    rgb = cv2.imread("./pour_macaroni.png")
-    rgb[mask[:, :, 0] > 0] = np.array([0, 0, 255])
-    cv2.imwrite('debug.png', rgb)
-    import ipdb;ipdb.set_trace()
+        return self._refine_mask(segm_mask, code), code

@@ -47,10 +47,7 @@ fi
 overlay="$runtime/replay"
 mkdir -p "$overlay/$mw"
 cp -a "$source/$mw/." "$overlay/$mw/"
-for file in utils.py transform_utils.py path_solver.py subgoal_solver.py metaworld_experiment/main_mw.py; do
-    cp "$source/$file" "$overlay/$file"
-done
-patch --quiet -d "$overlay" -p1 < "$here/replay.patch"
+patch --batch --forward --quiet -d "$overlay" -p1 < "$here/replay.patch"
 textures="$overlay/$mw/envs/assets_v2/textures"
 mkdir -p "$textures"
 for name in floor2 metal metal1 metal2 wood1 wood2; do

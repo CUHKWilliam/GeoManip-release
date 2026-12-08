@@ -22,7 +22,7 @@ For a SAM regeneration, install compatible PyTorch and the official Segment Anyt
 
 ## Native Meta-World replay
 
-On Linux with Python 3.10, a C compiler, Python headers, OpenGL dependencies and FFmpeg, run the bootstrap. It prepares a patched overlay of this repository in `reproduction/runtime/` and uses MuJoCo 2.1 with the cached GeoManip stage programs. Set `GEOMANIP_RUNTIME` to use an existing runtime. Set `GEOMANIP_UPSTREAM` for both setup and replay when using an alternate compatible source checkout.
+On Linux with Python 3.10, a C compiler, Python headers, OpenGL dependencies and FFmpeg, run the bootstrap. It prepares a patched copy of the vendored Meta-World simulator in `reproduction/runtime/`. The runner, geometry adapter, and solvers import directly from the checkout and execute the cached stage programs using MuJoCo 2.1. Set `GEOMANIP_RUNTIME` to use an existing runtime. Set `GEOMANIP_UPSTREAM` for both setup and replay when using alternate compatible task caches and simulator sources.
 
 ```bash
 GEOMANIP_PYTHON=python3.10 reproduction/metaworld/setup.sh

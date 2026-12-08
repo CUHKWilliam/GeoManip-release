@@ -443,7 +443,6 @@ def mat2euler(rmat):
     M = np.array(rmat, dtype=rmat.dtype, copy=False)[:3, :3]
     return R.from_matrix(M).as_euler("xyz")
 
-import torch
 def pose2mat(pose):
     """
     Converts pose to homogeneous matrix.
