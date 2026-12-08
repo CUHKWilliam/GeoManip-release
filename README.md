@@ -4,18 +4,19 @@ GeoManip formulates manipulation tasks as geometric relations between object par
 
 [Paper](https://arxiv.org/abs/2501.09783) · [Project page](https://geoconstraintmanip.github.io/)
 
-## Browser demo
+## Quick start
 
-The workbench covers four OmniGibson and four Meta-World tasks. Run steps through recorded segmentation proposals, Python cost functions, live waypoint optimization, and 3D execution synchronized to the reference RGB.
+Run these commands from the repository root.
 
-With Node.js 20+ and Python 3.10+, run from the repository root.
+| Command | Result |
+| --- | --- |
+| `./run.sh demo` | Build and start the eight-task workbench. Open [OmniGibson](http://127.0.0.1:8765/#omnigibson) or [Meta-World](http://127.0.0.1:8765/#studio). |
+| `./run.sh check` | Check the shared Python code, asset references, and numerical solver regressions. |
+| `./run.sh verify` | Run the checks and the full Chrome suite with the checksum-verified Pyodide runtime. |
+| `./run.sh metaworld` | Prepare the native runtime, replay four reference tasks, and compare their constraint hashes, control steps, and success history. |
+| `./run.sh metaworld shelf-place --inspect` | Replay a single task with RGB, measured trace, and optimizer inspection data. |
 
-```sh
-npm --prefix demo ci
-npm --prefix demo run dev
-```
-
-Open [OmniGibson](http://127.0.0.1:8765/#omnigibson) or [Meta-World](http://127.0.0.1:8765/#studio). See the [demo README](demo/README.md) for a self-hosted Pyodide build and test commands.
+The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses an installed Google Chrome. Native replay requires the [Linux and MuJoCo prerequisites](reproduction/README.md#native-meta-world-replay). See the [demo README](demo/README.md) for separate build and test commands.
 
 ## Repository layout
 

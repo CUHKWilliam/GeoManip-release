@@ -24,6 +24,10 @@ TASKS = {
     "shelf-place": "shelf-place",
 }
 CAMERAS = ("corner", "corner2", "corner3", "corner_front")
+REFERENCES = Path(__file__).resolve().parents[1] / "inputs" / "metaworld"
+REFERENCE_METRICS = (
+    "program_sha256", "control_steps", "success_steps", "success_ever", "success_at_last_step",
+)
 
 
 def source_commit():
@@ -44,6 +48,7 @@ def main():
     parser.add_argument("--seed", type=int, choices=range(5), default=0)
     parser.add_argument("--record-camera", choices=CAMERAS)
     parser.add_argument("--no-video", action="store_true")
+    parser.add_argument("--check-reference", action="store_true", help="Compare with the bundled reference trial")
     parser.add_argument("--inspect", action="store_true", help="Capture masks and optimizer evaluations")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
@@ -52,6 +57,12 @@ def main():
     program = SOURCE / "vlm_query" / case
     if not (program / "metadata.json").is_file():
         parser.error(f"Release has no program for {case}")
+    reference = None
+    if args.check_reference:
+        path = REFERENCES / f"{case}.result.json"
+        if not path.is_file():
+            parser.error(f"No reference metrics for {case}")
+        reference = json.loads(path.read_text())
     output = (args.output / case).resolve()
     output.mkdir(parents=True, exist_ok=True)
     config = SOURCE / "metaworld_experiment/configs/config.yaml"
@@ -140,8 +151,14 @@ def main():
             "final_object_to_target_m": env.step_metrics[-1][1] if env.step_metrics else None,
             "video": video.name if video else None,
         }
+        mismatches = []
+        if reference is not None:
+            mismatches = [name for name in REFERENCE_METRICS if metrics[name] != reference[name]]
+            metrics["reference_matched"] = not mismatches
         (output / "result.json").write_text(json.dumps(metrics, indent=2) + "\n")
         print(json.dumps(metrics), flush=True)
+        if mismatches:
+            raise SystemExit(f"{case} differs from the reference in {', '.join(mismatches)}")
     finally:
         env.close()
 
