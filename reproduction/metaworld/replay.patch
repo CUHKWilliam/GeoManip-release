@@ -6,10 +6,25 @@
  DEFAULT_SIZE = 500
 -import open3d as o3d
 -from segment import process_point_cloud
-+from metaworld_experiment.geometry import process_point_cloud, simulator_mask
++from metaworld_experiment.geometry import part_owner, process_point_cloud, simulator_mask
  
  class MujocoEnv(gym.Env, abc.ABC):
      """
+@@ -115,12 +114,12 @@
+             ## grasping
+             moving_part_names = []
+             moving_part_name = self.grasping_object_part
+-            moving_part_obj_name = moving_part_name.split("of")[-1].strip()
++            moving_part_obj_name = part_owner(moving_part_name)
+             for key in self.part_to_pts_dict[-1].keys():
+                 ## TODO: judge whether the axis can move
+                 if "axis" in key:
+                     continue
+-                if key.split("of")[-1].strip() == moving_part_obj_name:
++                if part_owner(key) == moving_part_obj_name:
+                     moving_part_names.append(key)
+                 if "gripper" in key:
+                     moving_part_names.append(key)
 @@ -191,8 +190,6 @@
          for _ in range(n_frames):
              try:

@@ -26,6 +26,15 @@ PART_GEOMETRY = {
 }
 
 
+
+def part_owner(description):
+    part = description.rsplit(" of ", 1)[-1].removeprefix("the ")
+    # The visible handle and the ring are meshes of the same movable body.
+    if part in ("green handle", "green object", "round ring"):
+        return "assembly peg"
+    return part
+
+
 def simulator_mask(env, description, segmentation, points):
     part = description.rsplit(" of ", 1)[-1].removeprefix("the ")
     name = PART_GEOMETRY[part]
@@ -44,6 +53,14 @@ def simulator_mask(env, description, segmentation, points):
     mask = (segmentation[..., 0] == const.OBJ_GEOM) & np.isin(
         segmentation[..., 1], ids
     )
+    if part == "basketball":
+        # Segmentation IDs for the small outer mesh can include stray depth
+        # samples far from the rendered ball. Keep samples inside its mesh bounds.
+        mask = np.zeros_like(mask)
+        for geom_id in ids:
+            pixels = (segmentation[..., 0] == const.OBJ_GEOM) & (segmentation[..., 1] == geom_id)
+            distance = np.linalg.norm(points[pixels] - env.data.geom_xpos[geom_id], axis=1)
+            mask[pixels] = distance <= model.geom_rbound[geom_id]
     if part == "table":
         height = env.data.get_body_xpos("tablelink")[2]
         mask &= np.abs(points[..., 2] - height) < 0.015
