@@ -49,6 +49,6 @@ The browser suite uses installed Google Chrome. Install it before running the su
 
 ## Scope and attribution
 
-The browser executes the waypoint solver and 3D demonstration. The camera images are reference recordings. OmniGibson browser tasks use reconstructed geometry because the pinned release lacks the task-specific scene/cache pairs. Meta-World uses registered MuJoCo captures and released cost functions within the captured workspace. Native replay is available for the four shipped Meta-World cases. A completed browser Run measures the interactive pipeline and does not enter the paper's benchmark.
+The browser executes the waypoint solver and 3D demonstration. The camera images are reference recordings. OmniGibson browser tasks use reconstructed geometry because the pinned release lacks the task-specific scene/cache pairs. Meta-World uses registered MuJoCo captures and released cost functions within the captured workspace. Native replay is available for the six documented Meta-World cases. A completed browser Run measures the interactive pipeline and does not enter the paper's benchmark.
 
 See [architecture](docs/architecture.md), [reproduction](../reproduction/README.md), [provenance and notices](../NOTICE.md), and [verification](docs/verification.md).

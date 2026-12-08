@@ -46,8 +46,13 @@ if [[ "${1:-}" == "--reuse-env" ]]; then
         exit 1
     fi
 elif [[ ! -x "$runtime/venv/bin/python" ]] || ! cmp -s "$here/requirements.txt" "$installed_requirements"; then
-    "${GEOMANIP_PYTHON:-python3.10}" -m venv --without-pip "$runtime/venv"
-    python3 -m pip --python "$runtime/venv/bin/python" install -r "$here/requirements.txt"
+    python_bin="${GEOMANIP_PYTHON:-python3.10}"
+    if "$python_bin" -m venv "$runtime/venv"; then
+        "$runtime/venv/bin/python" -m pip install -r "$here/requirements.txt"
+    else
+        "$python_bin" -m venv --without-pip "$runtime/venv"
+        python3 -m pip --python "$runtime/venv/bin/python" install -r "$here/requirements.txt"
+    fi
     cp "$here/requirements.txt" "$installed_requirements.partial"
     mv "$installed_requirements.partial" "$installed_requirements"
 fi

@@ -1,4 +1,4 @@
-export const repository = "https://github.com/CUHKWilliam/GeoManip-release/blob/34e5c859534bbf93e777f73483e99416ee559566/";
+export const repository = "https://github.com/CUHKWilliam/GeoManip-release/blob/release/geomanip-demo/";
 export const releaseRepository = "https://github.com/CUHKWilliam/GeoManip-release/tree/release/geomanip-demo/";
 export const omniTasks = [
   {

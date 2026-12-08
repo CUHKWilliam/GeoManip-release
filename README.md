@@ -6,12 +6,27 @@ GeoManip formulates manipulation tasks as geometric relations between object par
 
 ## Quick start
 
-Check out the release branch, then run the commands below from its root.
+Install [Git](https://git-scm.com/downloads), [Node.js](https://nodejs.org/en/download) with npm
+(version 20 or newer), [Python](https://www.python.org/downloads/) 3.10 or newer, and
+[Google Chrome](https://www.google.com/chrome/). On Ubuntu 22.04, install Git and Python
+with `sudo apt-get install git python3 python3-venv`. Confirm the tools are on your path
+with `git --version`, `node --version`, `npm --version`, and `python3 --version`.
+
+Clone the release branch and start the workbench.
 
 ```sh
 git clone --branch release/geomanip-demo https://github.com/CUHKWilliam/GeoManip-release.git
 cd GeoManip-release
+./run.sh demo
 ```
+
+Open [the local studio](http://127.0.0.1:8765/), select a task, and press **Run**.
+The browser examples use the bundled geometry and programs and need no API keys or
+simulator installation. The default build fetches the pinned Pyodide runtime on the
+first solve. The [self-hosted option](demo/README.md#run-locally) prepares those files
+in advance.
+
+Run the commands below from the checkout root.
 
 | Command | Result |
 | --- | --- |
@@ -22,7 +37,7 @@ cd GeoManip-release
 | `./run.sh metaworld --record` | Record native RGB and measured traces for all six reference trials. |
 | `./run.sh metaworld shelf-place --inspect` | Replay a single task with RGB, measured trace, and optimizer inspection data. |
 
-The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses an installed Google Chrome. Native replay requires the [Linux and MuJoCo prerequisites](reproduction/README.md#native-meta-world-replay). See the [demo README](demo/README.md) for separate build and test commands.
+The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses an installed Google Chrome. For native replay, follow the [Linux environment installation](reproduction/README.md#native-meta-world-replay). See the [demo README](demo/README.md) for separate build and test commands.
 
 ## Repository layout
 

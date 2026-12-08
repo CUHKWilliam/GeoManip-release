@@ -12,8 +12,6 @@ PROMPT = "vlm_query/prompt_template.txt"
 SAFE = "vlm_query/open_safe_boxs/stage_2_target_constraints.txt"
 EDGE = "vlm_query/open_safe_boxs/program_segm_the-hinge-of-the-safe-box.txt"
 GENERATOR = "constraint_generation.py"
-BASELINE_URL = "https://github.com/CUHKWilliam/GeoManip-release/blob/34e5c859534bbf93e777f73483e99416ee559566/"
-REFACTORED_FILES = {OG, GENERATOR, "geometry_parser.py", "path_solver.py", "utils.py"}
 
 # These ranges keep the original Python intact while grouping the statements
 # that produce each geometry or solver output in the workbench.
@@ -97,8 +95,6 @@ def excerpt(title, file, first, last, provenance="Released implementation"):
     lines = (RELEASE / file).read_text().splitlines()
     entry = {"title": title, "file": file, "line": first, "provenance": provenance,
              "source": "\n".join(lines[first - 1:last])}
-    if file in REFACTORED_FILES:
-        entry.update(url=BASELINE_URL + file, linkText="View original release source")
     return entry
 
 

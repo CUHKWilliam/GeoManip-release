@@ -24,7 +24,24 @@ For a SAM regeneration, install compatible PyTorch and the official Segment Anyt
 
 From the repository root, `./run.sh metaworld` prepares the runtime and runs the six reference cases. The command exits with an error if a cache hash, control step count, or success history differs. Metrics are written to `reproduction/output/replay/`. Use `./run.sh metaworld --record` to rerun the six trials with RGB and measured traces in `reproduction/output/recorded/`. To record one trial instead, run `./run.sh metaworld shelf-place --inspect`.
 
-On Linux with Python 3.10, a C compiler, Python headers, OpenGL dependencies and FFmpeg, run the bootstrap. It prepares a patched copy of the vendored Meta-World simulator in `reproduction/runtime/`. The runner, geometry adapter, and solvers import directly from the checkout and execute the cached stage programs using MuJoCo 2.1. Set `GEOMANIP_RUNTIME` to use an existing runtime. Set `GEOMANIP_UPSTREAM` for both setup and replay when using alternate compatible task caches and simulator sources.
+Use Linux x86-64 with Python 3.10 for the packaged MuJoCo 2.1 binary. On Ubuntu 22.04, install the system dependencies from an account with package-install permissions.
+
+```bash
+sudo apt-get update
+sudo apt-get install git curl ca-certificates build-essential patch ffmpeg \
+  python3.10 python3.10-dev python3.10-venv \
+  libgl1-mesa-dev libglew-dev libglu1-mesa-dev libosmesa6-dev libglfw3
+```
+
+From the release checkout, install the pinned Python packages and run a first trial.
+
+```bash
+GEOMANIP_PYTHON=python3.10 ./run.sh metaworld shelf-place --inspect
+```
+
+On its first run, the command downloads MuJoCo 2.1, creates the Python environment, and applies the package's Meta-World overlay under `reproduction/runtime/`. It executes the checked-in solver and cached programs and saves the metrics, RGB video, and optimizer inspection data under `reproduction/output/replay/`. The [reference results](../demo/docs/verification.md#one-command-task-coverage) list 221 control steps for this shelf trial.
+
+Run `./run.sh metaworld` to compare all six trials to the bundled references. A successful comparison prints `All six native trials matched the reference.` For direct control over individual trials, use the same bootstrap and runner as follows.
 
 ```bash
 GEOMANIP_PYTHON=python3.10 reproduction/metaworld/setup.sh
