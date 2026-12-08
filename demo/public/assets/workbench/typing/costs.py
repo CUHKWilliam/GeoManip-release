@@ -2,11 +2,11 @@ import numpy as np
 
 
 def stage_1_subgoal_constraint1():
-    """Orient the gripper tip above H."""
+    """Orient the closed gripper tip above H."""
     part = get_point_cloud("gripper tip")
     target = get_point_cloud("H key") + [0, 0, 0.09]
     position_cost = 100 * np.linalg.norm(part - target) ** 2
-    orientation_cost = (1 + get_point_cloud("gripper approach")[2]) ** 2
+    orientation_cost = np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2
     return position_cost + orientation_cost
 
 
@@ -15,7 +15,8 @@ def stage_2_subgoal_constraint1():
     part = get_point_cloud("gripper tip")
     target = get_point_cloud("H key")
     position_cost = 100 * np.linalg.norm(part - target) ** 2
-    return position_cost
+    orientation_cost = np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2
+    return position_cost + orientation_cost
 
 
 def stage_3_subgoal_constraint1():
@@ -23,7 +24,8 @@ def stage_3_subgoal_constraint1():
     part = get_point_cloud("gripper tip")
     target = get_point_cloud("H key") + [0, 0, 0.09]
     position_cost = 100 * np.linalg.norm(part - target) ** 2
-    return position_cost
+    orientation_cost = np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2
+    return position_cost + orientation_cost
 
 
 def stage_3_subgoal_constraint2():
@@ -31,7 +33,8 @@ def stage_3_subgoal_constraint2():
     part = get_point_cloud("gripper tip")
     target = get_point_cloud("I key") + [0, 0, 0.09]
     position_cost = 100 * np.linalg.norm(part - target) ** 2
-    return position_cost
+    orientation_cost = np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2
+    return position_cost + orientation_cost
 
 
 def stage_4_subgoal_constraint1():
@@ -39,4 +42,5 @@ def stage_4_subgoal_constraint1():
     part = get_point_cloud("gripper tip")
     target = get_point_cloud("I key")
     position_cost = 100 * np.linalg.norm(part - target) ** 2
-    return position_cost
+    orientation_cost = np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2
+    return position_cost + orientation_cost

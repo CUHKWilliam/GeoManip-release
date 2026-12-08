@@ -37,6 +37,7 @@ PEN_GUIDE = 'np.linalg.norm(get_point_cloud("pen axis") - get_point_cloud("cup n
 KNIFE_GUIDE = ('np.dot(get_point_cloud("blade axis"), get_point_cloud("carrot axis")) ** 2'
                ' + np.dot(get_point_cloud("blade normal"), get_point_cloud("table normal")) ** 2')
 DOWN_GUIDE = '(1 + get_point_cloud("gripper approach")[2]) ** 2'
+KEY_PRESS_GUIDE = 'np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2'
 
 # title, moving geometry, fixed target, z offset, direction terms, orientation seed
 COSTS = {
@@ -47,11 +48,11 @@ COSTS = {
         [("Insert along the cup normal while keeping the pen perpendicular", "pen tip", "cup opening", -.10, PEN_GUIDE, UPRIGHT)],
     ],
     "typing": [
-        [("Orient the gripper tip above H", "gripper tip", "H key", .09, DOWN_GUIDE, DOWN)],
-        [("Press H from above", "gripper tip", "H key", 0, None, DOWN)],
-        [("Lift from H before translating", "gripper tip", "H key", .09, None, DOWN),
-         ("Move above I at clearance", "gripper tip", "I key", .09, None, DOWN)],
-        [("Press I from above", "gripper tip", "I key", 0, None, DOWN)],
+        [("Orient the closed gripper tip above H", "gripper tip", "H key", .09, KEY_PRESS_GUIDE, DOWN)],
+        [("Press H from above", "gripper tip", "H key", 0, KEY_PRESS_GUIDE, DOWN)],
+        [("Lift from H before translating", "gripper tip", "H key", .09, KEY_PRESS_GUIDE, DOWN),
+         ("Move above I at clearance", "gripper tip", "I key", .09, KEY_PRESS_GUIDE, DOWN)],
+        [("Press I from above", "gripper tip", "I key", 0, KEY_PRESS_GUIDE, DOWN)],
     ],
     "carrot": [
         [("Approach the knife handle", "gripper center", "knife handle", 0, DOWN_GUIDE, DOWN)],

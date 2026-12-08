@@ -1,8 +1,8 @@
-import { createPythonClient } from "../compute/python-client.js";
+import { createPythonClient } from "../compute/python-client.js?v=2";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecutionVideo, graspCostInput,
   hingeSegmentationInput, preloadExecutionVideo, rankProposals, revealFridgeMask, revealWorkbenchMask,
-  setPlaybackActive, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js";
+  setPlaybackActive, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=2";
 
 const $ = (id) => document.getElementById(id);
 const evaluate = createPythonClient();
@@ -52,6 +52,7 @@ function showLine(key, number) {
   const entry = sources[key];
   const block = entry?.blocks?.find(({ first, last }) => number >= first && number <= last);
   if (!block) return;
+  if (shownSource === key && lineIndex === number && activeBlock === block) return block;
   if (shownSource !== key) {
     shownSource = key;
     lineIndex = 0;
@@ -121,15 +122,20 @@ function showStatement(key, fragment) {
   showLine(key, sources[key].source.split("\n").findIndex((row) => row.includes(fragment)) + 1);
 }
 
+let pendingPaint;
 function paint(model = {}) {
-  const penConstraint = workbench?.fixture.id === "pen" && stages.indexOf(stage) > 0;
-  lastModel = { ...world, fixture: workbench?.fixture, penConstraint, ...model };
-  optimizerView?.show(lastModel);
+  const orientationGuide = stages.indexOf(stage) > 0;
+  lastModel = { ...world, fixture: workbench?.fixture, orientationGuide, ...model };
+  if (!optimizerView || pendingPaint !== undefined) return;
+  pendingPaint = requestAnimationFrame(() => {
+    pendingPaint = undefined;
+    optimizerView.show(lastModel);
+  });
 }
 
 function load3D() {
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule ??= import("../views/trajectory-view.js").then(({ createOptimizerView }) => {
+  optimizerModule ??= import("../views/trajectory-view.js?v=2").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);
@@ -218,6 +224,7 @@ export function configureRun(phases, index, availableSources, urls, updateStage,
   repository = urls;
   presentStage = updateStage;
   openingFrames = frames;
+  if (workbench !== taskWorkbench) grid.removeAttribute("data-live-geometry");
   workbench = taskWorkbench;
   setStage(phases[index]);
   const saved = results.get(stage);
@@ -356,19 +363,42 @@ async function inspectWorkbenchParts(run) {
   }
 }
 
+async function actuateGripper(closing, signal, plan) {
+  const start = world.closing;
+  const duration = 320;
+  const model = plan ? { solution: plan, cursor: 1 } : {};
+  status.value = closing ? "Closing the gripper…" : "Opening the gripper…";
+  await animateMotion(duration, signal, (elapsed) => paint({
+    ...model,
+    closing: start + (closing - start) * elapsed / duration,
+  }));
+  world = { ...world, closing };
+  paint(model);
+}
+
 async function analyzeWorkbenchStage(run) {
   const { signal } = run;
   if (stageNumber() === 1) await inspectWorkbenchParts(run);
+  const reconstructed = workbench.platform === "omni";
+  if (reconstructed) grid.setAttribute("data-live-geometry", "");
+  if (stage.action === "close") await actuateGripper(1, signal);
   let start = world.pose;
   let plan;
   let result;
   for (const program of stage.programs) {
     setProgress(1);
     showLine(program.key, 1);
-    status.value = `Evaluating ${program.name} in Python…`;
+    const evaluatingCost = `Evaluating ${program.name} in Python…`;
+    status.value = evaluatingCost;
     result = await evaluate({ type: "workbench-goal", platform: workbench.platform,
       fixture: workbench.fixture, record: stage.record && { ...stage.record, action: stage.action },
-      measured: stage.measured, start, program }, { signal });
+      measured: stage.measured, start, program }, {
+      signal,
+      onProgress: ({ phase }) => {
+        if (phase === "loading-scipy") status.value = "Loading the browser solver for the first run…";
+        if (phase === "solving") status.value = evaluatingCost;
+      },
+    });
     signal.throwIfAborted();
     setProgress(2);
     showStatement("path_solver", "opt_result = minimize");
@@ -399,7 +429,10 @@ async function analyzeWorkbenchStage(run) {
   setProgress(3);
   if (workbench.platform === "meta") showStatement("mw_interpolation", "dense_path = spline_interpolate_poses");
   else showStatement("queue", "self.env.execute_action(next_action");
-  await followPath(plan, signal, false, 0, closing);
+  await followPath(plan, signal, false, 0, reconstructed ? world.closing : closing);
+  if (reconstructed && world.closing !== closing) {
+    await actuateGripper(closing, signal, plan);
+  }
   setProgress(4);
   showPathReview(plan);
   status.value = `Solved live · ${plan.totalEvaluations} path evaluations · subgoal cost ${result.value.toFixed(4)}` +
@@ -527,11 +560,18 @@ async function analyzeStage(run, plans, targetAngle) {
     `\nReached all ${plan.solution.length} waypoints in the 3D view.`;
 }
 
+export function prepareSolver(signal) {
+  void evaluate({ type: "prepare-solver" }, { signal }).catch(() => {
+    // A task request retries initialization if the background load fails.
+  });
+}
+
 runButton.addEventListener("click", async () => {
   if (activeRun) { stopRun(); return; }
   if (!stages.length || !sources) return;
   const run = new AbortController();
   activeRun = run;
+  prepareSolver(run.signal);
   load3D();
   results.clear();
   const plans = {};

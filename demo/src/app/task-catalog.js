@@ -41,8 +41,8 @@ export const omniTasks = [
     id: "typing", title: "Type “hi”",
     cache: "vlm_query/computer-keyboard-2", scene: "configs/og_scene_file_computer-keyboard.json",
     phases: [
-      { at: 0, title: "Orient above the keyboard", parts: ["Gripper tip", "Keyboard plane"],
-        note: "Bring the gripper into a downward-facing pose above the keys.",
+      { at: 0, title: "Close the gripper and orient above the keyboard", parts: ["Gripper tip", "Keyboard plane"],
+        note: "Close the gripper first. Point the closed fingers down before pressing H and I.",
         code: ["segment", "parser", "pose"] },
       { at: 2.55, title: "Press the first key", parts: ["Gripper tip", "H key"],
         note: "The paper’s task specifies H first. The first downward tap is visible here.",

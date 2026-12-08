@@ -1,5 +1,5 @@
 import { createRgbPlayer } from "./rgb-player.js";
-import { repository } from "../app/task-catalog.js";
+import { repository } from "../app/task-catalog.js?v=2";
 import { line, showPython } from "./code-view.js";
 
 const $ = (id) => document.getElementById(id);
@@ -166,14 +166,14 @@ const rgbPlayer = createRgbPlayer(executionVideo, {
     view = "rgb";
     ++revision;
     showOverlayMode(true);
-    showDescription("RGB reference · executing path", "");
+    showDescription("Recorded reference RGB", "Synchronized with the live 3D execution.");
   },
   onTime(time) {
     const caption = `${time.toFixed(2)} s`;
     if ($("omni-frame-time").textContent !== caption) $("omni-frame-time").textContent = caption;
   },
   onFinish(stopped) {
-    showDescription(stopped ? "RGB reference · paused" : "RGB reference · path executed", "");
+    showDescription(stopped ? "Recorded reference RGB · paused" : "Recorded reference RGB · stage complete", "");
   },
 });
 
@@ -241,7 +241,7 @@ export async function rankProposals(records, target, expected, signal, animate, 
   proposals.replaceChildren(...tiles.map(({ tile }) => tile));
   proposals.hidden = false;
   showDescription(`${records.length} SAM proposals · ${target}`, "");
-  await animate(420, signal, () => {});
+  await animate(200, signal, () => {});
   compare();
 
   let scanned = 0;
@@ -256,7 +256,7 @@ export async function rankProposals(records, target, expected, signal, animate, 
       tiles.forEach(({ tile }, i) => tile.toggleAttribute("data-winner", i === index));
     }
   }
-  const interval = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 180;
+  const interval = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 120;
   await animate(interval * tiles.length, signal, (elapsed) => {
     const count = interval ? Math.min(tiles.length, 1 + Math.floor(elapsed / interval)) : tiles.length;
     while (scanned < count) inspect(scanned++);
@@ -264,7 +264,7 @@ export async function rankProposals(records, target, expected, signal, animate, 
   tiles.at(-1).tile.removeAttribute("data-checking");
   if (best.id !== expected) throw new Error(`The ranked ${target} mask differs from the stored choice.`);
   showDescription(`Selected #${best.id} · ${target} · ${(best.score * 100).toFixed(1)}% IoU`, "");
-  await animate(700, signal, () => {});
+  await animate(200, signal, () => {});
 }
 
 export async function revealFridgeMask(part, signal, animate) {
@@ -294,7 +294,7 @@ export async function revealFridgeMask(part, signal, animate) {
     part === "hinge" ? "Fridge hinge prompt" : "Released mask selection",
     part === "hinge" ? "segm_prompts/prompt0/prompt.txt" : "geometry_parser.py#L124-L210");
   canvas.hidden = false;
-  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1100;
+  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 720;
   await animate(duration, signal, (elapsed) => {
     context.clearRect(0, 0, canvas.width, canvas.height);
     if (door) {
@@ -302,7 +302,7 @@ export async function revealFridgeMask(part, signal, animate) {
       context.drawImage(door, 0, 0);
       context.globalAlpha = 1;
     }
-    const height = duration ? Math.min(1, elapsed / 720) * canvas.height : canvas.height;
+    const height = duration ? Math.min(1, elapsed / duration) * canvas.height : canvas.height;
     if (height > 0) context.drawImage(layer, 0, 0, canvas.width, height, 0, 0, canvas.width, height);
   });
 }
@@ -354,10 +354,10 @@ export async function revealWorkbenchMask(part, signal, animate) {
   signal.throwIfAborted();
   showDescription(`RGB + ${part.label}${part.manual ? " · annotated" : ""}`, "");
   canvas.hidden = false;
-  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 850;
+  const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600;
   await animate(duration, signal, (elapsed) => {
     context.clearRect(0, 0, 480, 480);
-    const height = duration ? Math.min(1, elapsed / 600) * 480 : 480;
+    const height = duration ? Math.min(1, elapsed / duration) * 480 : 480;
     if (height > 0) context.drawImage(image, 0, 0, 480, height, 0, 0, 480, height);
   });
 }

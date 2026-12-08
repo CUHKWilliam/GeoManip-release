@@ -78,10 +78,24 @@ class WorkbenchTest(unittest.TestCase):
                         plan = self.check_path({"type": "workbench-path", "stage": "workbench", "platform": "omni",
                                                 "start": start, "goal": result["goal"]})
                         start = plan["solution"][-1][:7]
-                        if name == "pen" and number >= 2:
-                            self.assertIn("perpendicularity_cost", program["source"])
-                            axis = Rotation.from_quat(start[3:]).apply([1, 0, 0])
-                            np.testing.assert_allclose(axis, [0, 0, 1], atol=.01)
+                        if number >= 2:
+                            poses = np.asarray(plan["solution"])
+                            # The lift may rotate the tool. Subsequent trajectories keep its orientation.
+                            quaternions = poses[-1:, 3:7] if number == 2 and name != "typing" else poses[:, 3:7]
+                            rotations = Rotation.from_quat(quaternions)
+                            if name == "pen":
+                                self.assertIn("perpendicularity_cost", program["source"])
+                                axes = rotations.apply(fixture["directions"]["pen axis"])
+                                normal = np.broadcast_to(fixture["fixed"]["cup normal"], axes.shape)
+                                np.testing.assert_allclose(axes, normal, atol=.01)
+                            elif name == "carrot":
+                                blade = rotations.apply(fixture["directions"]["blade axis"])
+                                normal = rotations.apply(fixture["directions"]["blade normal"])
+                                np.testing.assert_allclose(blade @ fixture["fixed"]["carrot axis"], 0, atol=.01)
+                                np.testing.assert_allclose(normal @ fixture["fixed"]["table normal"], 0, atol=.01)
+                            else:
+                                approaches = rotations.apply(fixture["directions"]["gripper approach"])
+                                np.testing.assert_allclose(approaches, np.broadcast_to([0, 0, -1], approaches.shape), atol=.01)
 
     def test_meta_world_captured_tasks(self):
         for name in ("shelf-place", "button-top", "button-side", "handle-press"):

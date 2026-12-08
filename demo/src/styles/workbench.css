@@ -256,3 +256,14 @@
   .fridge-trace .code-head { align-items: start; }
   .fridge-views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+.omni-grid[data-live-geometry] .fridge-optimizer-view { order: -1; }
+
+.fridge-geometry-state {
+  display: block;
+  margin: 0 12px 6px;
+  color: #9de8ff;
+  font: 500 0.78rem var(--font-sans, system-ui);
+}
+
+.fridge-geometry-state[hidden] { display: none; }

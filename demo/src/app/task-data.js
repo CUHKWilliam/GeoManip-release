@@ -1,7 +1,7 @@
 const dataCache = new Map();
 
 async function read(path) {
-  const response = await fetch(`assets/workbench/${path}`);
+  const response = await fetch(`assets/workbench/${path}`, { cache: "no-cache" });
   if (!response.ok) throw new Error(`Could not load ${path}.`);
   return response.json();
 }
@@ -12,7 +12,7 @@ export function loadWorkbench(task, platform) {
       if (platform === "meta") return read(`${task.id}/task.json`);
       const [vision, costs] = await Promise.all([read(`${task.id}/vision.json`), read(`${task.id}/costs.json`)]);
       const stages = task.phases.map((phase, index) => ({ ...phase, motion: vision.motion[index],
-        programs: costs.costs[index], action: index === 0 && task.id !== "typing" ? "grasp" : undefined }));
+        programs: costs.costs[index], action: index === 0 ? (task.id === "typing" ? "close" : "grasp") : undefined }));
       return { platform, perception: vision.perception, fixture: costs.fixture, stages };
     })().catch((error) => {
       dataCache.delete(task.id);

@@ -2,6 +2,7 @@ importScripts("./runtime-config.js");
 const pyodideURL = new URL(self.GEOMANIP_PYODIDE_INDEX, self.location.href).href;
 let runtime;
 let pathSolver;
+let loadingPathSolver;
 let pending = Promise.resolve();
 
 async function asset(url) {
@@ -18,10 +19,13 @@ async function openPython() {
   return python;
 }
 
-async function openPathSolver(python) {
-  const [code, source, workbench] = await Promise.all([
-    asset("../python/waypoint_solver.py"), asset("../assets/fridge/path-source.json"), asset("../python/subgoal_solver.py"),
-    python.loadPackage("scipy"),
+async function openPathSolver(pythonRuntime) {
+  const scipy = pythonRuntime.then(async (python) => {
+    await python.loadPackage("scipy");
+    return python;
+  });
+  const [python, code, source, workbench] = await Promise.all([
+    scipy, asset("../python/waypoint_solver.py"), asset("../assets/fridge/path-source.json"), asset("../python/subgoal_solver.py"),
   ]);
   python.runPython(code);
   python.runPython(workbench);
@@ -30,16 +34,28 @@ async function openPathSolver(python) {
   finally { configure.destroy(); }
 }
 
+function preparePathSolver() {
+  return loadingPathSolver ??= openPathSolver(runtime).then((solver) => {
+    pathSolver = solver;
+    return solver;
+  });
+}
+
 async function evaluateRequest(data) {
   try {
-    runtime ??= openPython();
-    const python = await runtime;
     const kind = data.payload.type;
+    runtime ??= openPython();
+    if (kind === "prepare-solver") {
+      await preparePathSolver();
+      self.postMessage({ id: data.id, result: null });
+      return;
+    }
     const goal = kind === "workbench-goal";
     const live = goal || kind === "fridge-path" || kind === "workbench-path";
     if (live && !pathSolver && data.stream) self.postMessage({ id: data.id, progress: { phase: "loading-scipy" } });
-    if (live) await (pathSolver ??= openPathSolver(python));
-    const evaluate = goal ? python.globals.get("solve_workbench_goal") : live ? await pathSolver : python.globals.get("evaluate");
+    const python = await runtime;
+    if (live) await preparePathSolver();
+    const evaluate = goal ? python.globals.get("solve_workbench_goal") : live ? pathSolver : python.globals.get("evaluate");
     if (live && data.stream) self.postMessage({ id: data.id, progress: { phase: "solving" } });
     const progress = data.stream ? (value) => self.postMessage({ id: data.id, progress: JSON.parse(value) }) : null;
     let result;
@@ -52,5 +68,11 @@ async function evaluateRequest(data) {
 }
 
 self.addEventListener("message", ({ data }) => {
-  pending = pending.then(() => evaluateRequest(data));
+  // Start fetching the solver while the UI is showing mask proposals. Evaluation
+  // requests still run in order and wait for their own dependencies.
+  if (data.payload.type === "prepare-solver") {
+    void evaluateRequest(data);
+  } else {
+    pending = pending.then(() => evaluateRequest(data));
+  }
 });

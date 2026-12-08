@@ -1,6 +1,6 @@
 const REQUEST_TIMEOUT_MS = 45_000;
 const LOAD_TIMEOUT_MS = 120_000;
-const SCIPY_REQUESTS = new Set(["fridge-path", "workbench-path", "workbench-goal"]);
+const SCIPY_REQUESTS = new Set(["prepare-solver", "fridge-path", "workbench-path", "workbench-goal"]);
 
 /** Serialize through one dedicated Pyodide worker. Cancellation terminates that
  * worker because an active SciPy call cannot consume a new browser message. */
@@ -19,7 +19,7 @@ export function createPythonClient({ WorkerClass = globalThis.Worker } = {}) {
   }
 
   function openWorker() {
-    const owner = new WorkerClass(new URL("./python-worker.js", import.meta.url));
+    const owner = new WorkerClass(new URL("./python-worker.js?v=2", import.meta.url));
     const fail = () => reset(owner, new Error("The Python worker could not start or decode a message."));
     owner.addEventListener("error", fail);
     owner.addEventListener("messageerror", fail);

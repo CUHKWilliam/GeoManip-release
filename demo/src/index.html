@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js"></script>
-  <link rel="stylesheet" href="styles/workbench.css">
+  <script type="module" src="app/main.js?v=2"></script>
+  <link rel="stylesheet" href="styles/workbench.css?v=2">
 </head>
 <body>
   <header class="site-header">
@@ -93,8 +93,9 @@
             </figure>
           </div>
           <section id="fridge-optimizer-view" class="fridge-optimizer-view" aria-label="3D path optimizer" hidden>
-            <div class="fridge-part-heading"><h4>3D path and execution</h4><span>Drag to orbit · scroll to zoom</span><button id="fridge-view-reset" class="stage-replay" type="button">Reset view</button></div>
-            <div id="fridge-path-viewport" class="fridge-path-viewport"><p id="fridge-3d-message">Loading 3D view…</p></div>
+            <div class="fridge-part-heading"><h4>Live 3D execution</h4><span>Drag to orbit · scroll to zoom</span><button id="fridge-view-reset" class="stage-replay" type="button">Reset view</button></div>
+            <output id="fridge-geometry-state" class="fridge-geometry-state" hidden></output>
+                <div id="fridge-path-viewport" class="fridge-path-viewport"><p id="fridge-3d-message">Loading 3D view…</p></div>
             <div class="path-legend"><span class="legend-joint">Hinge</span><span class="legend-pen-axis" data-pen-legend hidden>Pen axis</span><span class="legend-opening-normal" data-pen-legend hidden>Cup-opening normal</span><span class="legend-trial">Candidate path</span><span class="legend-planned">Planned waypoints</span><span class="legend-resolved">Waypoints reached</span></div>
             <div id="fridge-execution" class="fridge-execution" hidden>
               <span id="fridge-execution-step"></span>

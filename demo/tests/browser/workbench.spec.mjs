@@ -15,7 +15,7 @@ async function select(page, route, task) {
 async function watchExecution(page) {
   await page.evaluate(() => {
     const video = document.getElementById("omni-execution-video");
-    window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [], timestamps: {} };
+    window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [], timestamps: {}, geometryAtStart: {} };
     function sample() {
       const evidence = window.workbenchEvidence;
       const proposalView = document.getElementById("fridge-run-proposals");
@@ -28,6 +28,7 @@ async function watchExecution(page) {
         if (step !== "Follow solved path" && step !== "Close command") evidence.unexpected.push(step);
         const rgb = document.querySelector('#fridge-views [data-view="rgb"]');
         if (rgb.getAttribute("aria-pressed") !== "true") evidence.wrongOverlay.push(stage);
+        evidence.geometryAtStart[stage] ??= document.getElementById("fridge-geometry-state").textContent;
         const times = evidence.timestamps[stage] ??= [];
         if (!times.length || video.currentTime - times.at(-1) >= .10) times.push(video.currentTime);
       }
@@ -63,7 +64,16 @@ for (const [route, task, stages] of cases) {
       expect(evidence.timestamps["Stage 3 of 4"][0]).toBeGreaterThanOrEqual(2.74);
       expect(evidence.timestamps["Stage 3 of 4"].at(-1)).toBeGreaterThan(3.75);
     }
+    if (task === "typing") {
+      expect(stageOrder.map(stage => evidence.geometryAtStart[stage])).toEqual(
+        stageOrder.map(() => "Gripper closed"));
+    }
+    if (task === "carrot") {
+      await expect(page.locator("#fridge-geometry-state")).toHaveText(
+        "Blade tilt from vertical: 0.0° · blade to carrot axis: 90.0°");
+    }
     if (task === "pen") {
+      await expect(page.locator("#fridge-geometry-state")).toHaveText("Pen tilt from vertical: 0.0°");
       await expect(page.locator("#fridge-constraints")).toContainText("Pen axis ⟂ cup-opening plane");
       await expect(page.getByText("Cup-opening normal", { exact: true })).toBeVisible();
       await page.locator("#omni-stage-source summary").click();
