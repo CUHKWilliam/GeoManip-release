@@ -35,3 +35,31 @@ The native bootstrap prepared a fresh overlay with the installed MuJoCo and Pyth
 Clean worktrees of `9f07d18` passed the shared stage-program tests, the browser Python tests, all nine Chrome checks, and regeneration of the source bundles. The four native Meta-World replays used the checked-in runner and solvers with a fresh vendor-only overlay. Each matched the reference constraint hashes, control step counts, and success-step indices. The shelf run with `--inspect` also saved all three stages, a 221-frame trace, and a 960 × 720 RGB video.
 
 The original solver imports now resolve the shared geometry and stage-program modules without loading Torch, Open3D, or the OpenAI client. A cached program loaded through the constraint generator without using a VLM. Live VLM and native OmniGibson execution were outside this validation.
+
+## One-command task coverage
+
+`./run.sh verify` passed all nine Chrome cases from a clean worktree. Eight cases followed all 30 demo stages in order. Each stage with a recorded execution interval showed RGB during execution. The ninth case exercised narrow layout and task switching. The Python replay suite also checked the 45°, 55°, 60°, 65° and 70° fridge targets.
+
+`./run.sh metaworld` replayed one seeded case for each of the six [paper tasks](https://arxiv.org/html/2501.09783v1). The command confirmed cached constraint hashes, control steps, and the exact success history. Assembly and basketball references were recorded after the native geometry fixes and reproduced in a second run from a clean checkout.
+
+| Native Meta-World task | Planning camera | Seed | Control steps | First successful step | Final-step success |
+| --- | --- | ---: | ---: | ---: | --- |
+| Shelf placement | corner | 0 | 221 | 191 | Yes |
+| Button press, top-down | corner | 0 | 132 | 102 | Yes |
+| Button press, side | corner | 1 | 143 | 113 | Yes |
+| Handle press | corner | 0 | 174 | 105 | No |
+| Assembly | corner | 0 | 227 | 206 | Yes |
+| Basketball | corner | 0 | 280 | 250 | No |
+
+Handle and basketball both met the simulator's success condition during execution. The benchmark success rates in the paper use multiple camera views and seeds.
+
+The original OmniGibson scene configs and cached task programs are absent from the public code checkout. Each reconstructed browser task completed. Native tests require these inputs from the original experiments.
+
+| OmniGibson task | Browser | Native scene | Native cache |
+| --- | --- | --- | --- |
+| Open fridge | 4 stages passed | `configs/og_scene_file_fridge.json` | `vlm_query/fridge/` |
+| Insert pen | 4 stages passed | `configs/og_scene_file_pen.json` | `vlm_query/pen-4/` |
+| Type “hi” | 4 stages passed | `configs/og_scene_file_computer-keyboard.json` | `vlm_query/computer-keyboard-2/` |
+| Cut carrot | 4 stages passed | `configs/og_scene_file_carrot.json` | `vlm_query/carrot-6/` |
+
+The fridge runner also references `configs/config_fridge.yaml`. The other three reference `configs/config.yaml`.

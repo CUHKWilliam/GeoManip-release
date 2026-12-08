@@ -55,12 +55,14 @@ class WorkbenchTest(unittest.TestCase):
             "candidate": {"center": [.07, 0, 0], "approach": [-1, 0, 0], "binormal": [0, 1, 0]},
             "start": [.57, .28, .55, 0, 0, 0, 1], "pathSource": path_source})
         start = approach["solution"][-1][:7]
-        opening = self.check_path({"type": "fridge-path", "stage": "open", "stageNumber": 3,
-                                   "start": start, "angle": 65, "pathSource": path_source})
-        end = opening["solution"][-1]
-        angle = np.degrees(np.arctan2(end[1], end[0]) - np.arctan2(start[1], start[0]))
-        self.assertAlmostEqual(angle, 65, places=4)
-        self.assertLess(opening["maxError"], .005)
+        for target in (45, 55, 60, 65, 70):
+            with self.subTest(angle=target):
+                opening = self.check_path({"type": "fridge-path", "stage": "open", "stageNumber": 3,
+                                           "start": start, "angle": target, "pathSource": path_source})
+                end = opening["solution"][-1]
+                angle = np.degrees(np.arctan2(end[1], end[0]) - np.arctan2(start[1], start[0]))
+                self.assertAlmostEqual(angle, target, places=4)
+                self.assertLess(opening["maxError"], .005)
 
     def test_omni_reconstructed_tasks(self):
         for name in ("pen", "typing", "carrot"):
