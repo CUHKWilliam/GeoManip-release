@@ -29,3 +29,9 @@ The handle success flag cleared after release, as in the reference capture. The 
 Clean worktrees of `d4697f1` passed all nine Chrome checks, the JavaScript and Python suites, and both asset regeneration modes. The regenerated Python excerpts, waypoint bundle, and Pen constraint code matched the committed versions. Both asset regeneration and native replay used the GeoManip checkout containing this demo.
 
 The native bootstrap prepared a fresh overlay with the installed MuJoCo and Python dependencies. It replayed the four trials above with matching cache hashes, control step counts, and success step indices. The shelf replay also wrote a 221-frame 960 × 720 RGB video and its matching measured trace.
+
+## Python source refactor
+
+Clean worktrees of `9f07d18` passed the shared stage-program tests, the browser Python tests, all nine Chrome checks, and regeneration of the source bundles. The four native Meta-World replays used the checked-in runner and solvers with a fresh vendor-only overlay. Each matched the reference constraint hashes, control step counts, and success-step indices. The shelf run with `--inspect` also saved all three stages, a 221-frame trace, and a 960 × 720 RGB video.
+
+The original solver imports now resolve the shared geometry and stage-program modules without loading Torch, Open3D, or the OpenAI client. A cached program loaded through the constraint generator without using a VLM. Live VLM and native OmniGibson execution were outside this validation.
