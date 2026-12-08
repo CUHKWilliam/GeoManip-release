@@ -35,11 +35,7 @@ run_checks() {
 run_metaworld() {
     local output="$root/reproduction/output/replay"
     export GEOMANIP_RUNTIME="${GEOMANIP_RUNTIME:-$root/reproduction/runtime}"
-    if [[ -x "$GEOMANIP_RUNTIME/venv/bin/python" ]]; then
-        reproduction/metaworld/setup.sh --reuse-env
-    else
-        reproduction/metaworld/setup.sh
-    fi
+    reproduction/metaworld/setup.sh
     if (( $# )); then
         exec reproduction/metaworld/run.sh --output "$output" "$@"
     fi

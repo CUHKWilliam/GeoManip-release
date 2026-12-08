@@ -39,9 +39,17 @@ if [[ ! -f /usr/include/GL/glew.h || ! -f /usr/include/GL/glu.h ]]; then
     fi
 fi
 
-if [[ "${1:-}" != "--reuse-env" ]]; then
+installed_requirements="$runtime/.python-requirements"
+if [[ "${1:-}" == "--reuse-env" ]]; then
+    if [[ ! -x "$runtime/venv/bin/python" ]]; then
+        printf 'No Python environment to reuse in %s.\n' "$runtime" >&2
+        exit 1
+    fi
+elif [[ ! -x "$runtime/venv/bin/python" ]] || ! cmp -s "$here/requirements.txt" "$installed_requirements"; then
     "${GEOMANIP_PYTHON:-python3.10}" -m venv --without-pip "$runtime/venv"
     python3 -m pip --python "$runtime/venv/bin/python" install -r "$here/requirements.txt"
+    cp "$here/requirements.txt" "$installed_requirements.partial"
+    mv "$installed_requirements.partial" "$installed_requirements"
 fi
 
 overlay="$runtime/replay"
