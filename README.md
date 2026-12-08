@@ -14,6 +14,7 @@ Run these commands from the repository root.
 | `./run.sh check` | Check the shared Python code, asset references, and numerical solver regressions. |
 | `./run.sh verify` | Run the checks and the full Chrome suite with the checksum-verified Pyodide runtime. |
 | `./run.sh metaworld` | Prepare the native runtime, replay six reference tasks, and compare their constraint hashes, control steps, and success history. |
+| `./run.sh metaworld --record` | Record native RGB and measured traces for all six reference trials. |
 | `./run.sh metaworld shelf-place --inspect` | Replay a single task with RGB, measured trace, and optimizer inspection data. |
 
 The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses an installed Google Chrome. Native replay requires the [Linux and MuJoCo prerequisites](reproduction/README.md#native-meta-world-replay). See the [demo README](demo/README.md) for separate build and test commands.
