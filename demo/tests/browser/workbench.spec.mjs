@@ -15,16 +15,17 @@ async function select(page, route, task) {
 async function watchExecution(page) {
   await page.evaluate(() => {
     const video = document.getElementById("omni-execution-video");
-    window.workbenchEvidence = { proposals: false, unexpected: [], steps: [], timestamps: {} };
+    window.workbenchEvidence = { proposals: false, unexpected: [], stages: [], steps: [], timestamps: {} };
     function sample() {
       const evidence = window.workbenchEvidence;
       const proposalView = document.getElementById("fridge-run-proposals");
       evidence.proposals ||= !proposalView.hidden && proposalView.childElementCount === 9;
+      const stage = document.getElementById("omni-stage-time").textContent;
+      if (stage && stage !== evidence.stages.at(-1)) evidence.stages.push(stage);
       const step = document.querySelector("#fridge-trace-steps [aria-current]")?.textContent;
       if (step && !evidence.steps.includes(step)) evidence.steps.push(step);
       if (!video.hidden && !video.paused && video.readyState >= 2) {
         if (step !== "Follow solved path" && step !== "Close command") evidence.unexpected.push(step);
-        const stage = document.getElementById("omni-stage-time").textContent;
         const times = evidence.timestamps[stage] ??= [];
         if (!times.length || video.currentTime - times.at(-1) >= .10) times.push(video.currentTime);
       }
@@ -50,6 +51,10 @@ for (const [route, task, stages] of cases) {
     expect(evidence.proposals).toBe(true);
     expect(evidence.steps).toContain("Live path solve");
     expect(evidence.unexpected).toEqual([]);
+    const stageOrder = Array.from({ length: stages }, (_, index) => `Stage ${index + 1} of ${stages}`);
+    expect(evidence.stages).toEqual(stageOrder);
+    const rgbStages = task === "fridge" ? stageOrder.slice(0, -1) : stageOrder;
+    expect(Object.keys(evidence.timestamps)).toEqual(rgbStages);
     expect(Object.values(evidence.timestamps).some(times => times.length >= 3)).toBe(true);
     if (task === "fridge") {
       expect(evidence.timestamps["Stage 3 of 4"][0]).toBeGreaterThanOrEqual(2.74);
