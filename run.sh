@@ -11,7 +11,7 @@ Usage: ./run.sh COMMAND
   demo                           Build and serve the browser demo
   check                          Run core, asset, and numerical checks
   verify [PLAYWRIGHT_ARGS...]    Run checks and Chrome browser tests
-  metaworld                      Reproduce and compare all four reference trials
+  metaworld                      Reproduce and compare all six Meta-World reference trials
   metaworld TASK [OPTIONS...]    Replay one native task and record RGB by default
 
 Use Node.js 20+ and Python 3.10+ for the workbench.
@@ -44,7 +44,9 @@ run_metaworld() {
     reproduction/metaworld/run.sh button_press_topdown --seed 0 --no-video --check-reference --output "$output"
     reproduction/metaworld/run.sh button_press_side --seed 1 --no-video --check-reference --output "$output"
     reproduction/metaworld/run.sh handle_press --seed 0 --no-video --check-reference --output "$output"
-    printf 'All four native trials matched the reference. Metrics are in %s\n' "$output"
+    reproduction/metaworld/run.sh assembly --seed 0 --no-video --check-reference --output "$output"
+    reproduction/metaworld/run.sh basketball --seed 0 --no-video --check-reference --output "$output"
+    printf 'All six native trials matched the reference. Metrics are in %s\n' "$output"
 }
 
 mode="${1:-help}"

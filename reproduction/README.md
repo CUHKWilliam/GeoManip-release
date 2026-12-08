@@ -22,7 +22,7 @@ For a SAM regeneration, install compatible PyTorch and the official Segment Anyt
 
 ## Native Meta-World replay
 
-From the repository root, `./run.sh metaworld` prepares the runtime and runs the four reference cases. The command exits with an error if a cache hash, control step count, or success history differs. Metrics are written to `reproduction/output/replay/`. To record one trial instead, run `./run.sh metaworld shelf-place --inspect`.
+From the repository root, `./run.sh metaworld` prepares the runtime and runs the six reference cases. The command exits with an error if a cache hash, control step count, or success history differs. Metrics are written to `reproduction/output/replay/`. To record one trial instead, run `./run.sh metaworld shelf-place --inspect`.
 
 On Linux with Python 3.10, a C compiler, Python headers, OpenGL dependencies and FFmpeg, run the bootstrap. It prepares a patched copy of the vendored Meta-World simulator in `reproduction/runtime/`. The runner, geometry adapter, and solvers import directly from the checkout and execute the cached stage programs using MuJoCo 2.1. Set `GEOMANIP_RUNTIME` to use an existing runtime. Set `GEOMANIP_UPSTREAM` for both setup and replay when using alternate compatible task caches and simulator sources.
 
@@ -32,6 +32,8 @@ reproduction/metaworld/run.sh shelf-place --seed 0 --output reproduction/output/
 reproduction/metaworld/run.sh button_press_topdown --seed 0 --output reproduction/output/replay
 reproduction/metaworld/run.sh button_press_side --seed 1 --output reproduction/output/replay
 reproduction/metaworld/run.sh handle_press --seed 0 --output reproduction/output/replay
+reproduction/metaworld/run.sh assembly --seed 0 --output reproduction/output/replay
+reproduction/metaworld/run.sh basketball --seed 0 --output reproduction/output/replay
 ```
 
 Each run records the source commit when Git metadata is available. It writes the constraint hashes and success metrics. With recording enabled, it also writes a measured trace and the rendered video. Use `--no-video` for a metrics-only run. `--inspect` also records the solver and perception inputs. The handle can satisfy the success flag during contact and return after release.

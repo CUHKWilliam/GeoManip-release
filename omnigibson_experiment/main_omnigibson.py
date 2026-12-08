@@ -293,7 +293,9 @@ if __name__ == "__main__":
             "config_path": "./configs/config.yaml",
         },
     }
-    task = task_list['carrot']
+    if args.task not in task_list:
+        parser.error(f"Unknown task {args.task!r}. Choose from {', '.join(task_list)}.")
+    task = task_list[args.task]
     if "cam_id" in task.keys():
         cam_id = task["cam_id"]
     else:

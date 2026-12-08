@@ -13,7 +13,7 @@ Run these commands from the repository root.
 | `./run.sh demo` | Build and start the eight-task workbench. Open [OmniGibson](http://127.0.0.1:8765/#omnigibson) or [Meta-World](http://127.0.0.1:8765/#studio). |
 | `./run.sh check` | Check the shared Python code, asset references, and numerical solver regressions. |
 | `./run.sh verify` | Run the checks and the full Chrome suite with the checksum-verified Pyodide runtime. |
-| `./run.sh metaworld` | Prepare the native runtime, replay four reference tasks, and compare their constraint hashes, control steps, and success history. |
+| `./run.sh metaworld` | Prepare the native runtime, replay six reference tasks, and compare their constraint hashes, control steps, and success history. |
 | `./run.sh metaworld shelf-place --inspect` | Replay a single task with RGB, measured trace, and optimizer inspection data. |
 
 The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses an installed Google Chrome. Native replay requires the [Linux and MuJoCo prerequisites](reproduction/README.md#native-meta-world-replay). See the [demo README](demo/README.md) for separate build and test commands.
@@ -32,6 +32,6 @@ The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses
 
 ## Simulation reproduction
 
-The [reproduction guide](reproduction/README.md) covers the four verified native Meta-World trials through `metaworld_experiment/cached_runner.py` and the offline SAM and asset builders. The browser workbench solves the task geometry with reconstructed OmniGibson fixtures and captured Meta-World geometry. Native OmniGibson replay requires the original task scene definitions and generated caches.
+The [reproduction guide](reproduction/README.md) covers six verified native Meta-World trials through `metaworld_experiment/cached_runner.py` and the offline SAM and asset builders. The browser workbench solves the task geometry with reconstructed OmniGibson fixtures and captured Meta-World geometry. Native OmniGibson replay requires the original task scene definitions and generated caches.
 
 See the [source and asset notices](NOTICE.md) for attribution and redistribution terms.

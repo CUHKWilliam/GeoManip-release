@@ -1,0 +1,51 @@
+{
+  "release": "34e5c859534bbf93e777f73483e99416ee559566",
+  "source_commit": "877ae1520ed947c6930d63511b027804692c8bd8",
+  "case": "basketball_corner_0",
+  "environment": "basketball-v2-goal-observable",
+  "seed": 0,
+  "planning_camera": "corner",
+  "record_camera": null,
+  "program_sha256": {
+    "stage_1_subgoal_constraints.txt": "f7ec19c4978d1c99ee896cc7886c5b541fd0c0b4a7a13ba8239f45baf83d3cb3",
+    "stage_2_path_constraints.txt": "156b10f223f47e5eb9fd540ab2889891251ddccb7b1dcc3286258e25d714c59b",
+    "stage_2_subgoal_constraints.txt": "6894df90194161a6915072f34c52beabbdf8b03cc6df04dc977ddfa8aae9068e",
+    "stage_3_path_constraints.txt": "ded047462987130d55c1384833c9de51222725e1d162802519c9947168ffddc4",
+    "stage_3_subgoal_constraints.txt": "a23ea48824abfd5ea3d8f31feb59bc7c2992f7c690ce696e59a6fb60cd3b9ffa",
+    "stage_4_path_constraints.txt": "9cbba023cfc4440520d48c82ec52de8228af6f82872ce98bccaa30a494343d5f",
+    "stage_4_subgoal_constraints.txt": "d816eb718c90df6341e9ab7cec6bc5cf2c1ac0cb8fa0a14bcfe791240190efd6",
+    "stage_5_subgoal_constraints.txt": "24441219bde1b643e09be6cdca7ba0e3e6d61dc2a5ad791a40aa02afbd30f0d9"
+  },
+  "perception": "MuJoCo instance masks and depth",
+  "constraints": "published cached VLM stage programs",
+  "initial_hand_xyz_m": [
+    -0.35522711750521674,
+    0.8788535212746732,
+    0.31999802805628397
+  ],
+  "control_dt_s": 0.0125,
+  "control_steps": 280,
+  "video_frames": 0,
+  "success_steps": [
+    250,
+    251,
+    252,
+    253,
+    254,
+    255,
+    256,
+    257,
+    258,
+    259,
+    260,
+    261,
+    262,
+    263
+  ],
+  "success_ever": true,
+  "success_at_last_step": false,
+  "executor_return_success": true,
+  "horizon_exceeded": false,
+  "final_object_to_target_m": 0.5769023856789359,
+  "video": null
+}
