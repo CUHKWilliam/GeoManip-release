@@ -1,4 +1,4 @@
-import { fridgeConstraints, metaTasks, omniTasks, repository } from "./task-catalog.js";
+import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { setSegmentationSource, showStagePerception } from "../views/perception-view.js";
 import { configureRun } from "./run-controller.js";
@@ -157,7 +157,7 @@ function mountPlatform() {
   const current = selected === "meta" ? metaTasks : omniTasks;
   $("omni-picker").setAttribute("aria-label", selected === "meta" ? "Meta-World task" : "OmniGibson task");
   $("omni-stages").setAttribute("aria-label", selected === "meta" ? "Meta-World stages" : "OmniGibson stages");
-  $("workbench-runner").href = `${repository.replace("/blob/", "/tree/")}${selected === "meta" ? "metaworld_experiment" : "omnigibson_experiment"}`;
+  $("workbench-runner").href = `${releaseRepository}${selected === "meta" ? "metaworld_experiment" : "omnigibson_experiment"}`;
   $("omni-open").hidden = selected === "omni";
   $("meta-open").hidden = selected === "meta";
   $(`${selected}-host`).append($("simulation-workbench"));
