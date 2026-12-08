@@ -23,3 +23,9 @@ The Meta-World native smoke test used the installed MuJoCo 2.1 runtime, GeoManip
 | Handle press | 0 | 174 | Yes | No |
 
 The handle success flag cleared after release, as in the reference capture. The shelf trial was also rerun with native rendering and produced 221 decodable frames at 960 × 720. Native OmniGibson replay remains dependent on the original scene and task cache files. The browser checks use the documented reconstruction.
+
+## GeoManip release branch integration
+
+Clean worktrees of `d4697f1` passed all nine Chrome checks, the JavaScript and Python suites, and both asset regeneration modes. The regenerated Python excerpts, waypoint bundle, and Pen constraint code matched the committed versions. Both asset regeneration and native replay used the GeoManip checkout containing this demo.
+
+The native bootstrap prepared a fresh overlay with the installed MuJoCo and Python dependencies. It replayed the four trials above with matching cache hashes, control step counts, and success step indices. The shelf replay also wrote a 221-frame 960 × 720 RGB video and its matching measured trace.

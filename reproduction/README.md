@@ -32,6 +32,6 @@ reproduction/metaworld/run.sh button_press_side --seed 1 --output reproduction/o
 reproduction/metaworld/run.sh handle_press --seed 0 --output reproduction/output/replay
 ```
 
-Each run records the source commit when Git metadata is available. It writes the constraint hashes, success flags, a measured trace, and a rendered video. `--no-video` retains the trace and metrics. `--inspect` also records the solver and perception inputs. The handle can satisfy the success flag during contact and return after release.
+Each run records the source commit when Git metadata is available. It writes the constraint hashes and success metrics. With recording enabled, it also writes a measured trace and the rendered video. Use `--no-video` for a metrics-only run. `--inspect` also records the solver and perception inputs. The handle can satisfy the success flag during contact and return after release.
 
 The OmniGibson section uses reconstructable fixtures and original reference video. Native OmniGibson replay would require the task-specific scene definitions and generated caches, which are absent from the pinned release.
