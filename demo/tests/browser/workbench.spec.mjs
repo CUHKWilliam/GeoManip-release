@@ -15,10 +15,19 @@ async function select(page, route, task) {
 async function watchExecution(page) {
   await page.evaluate(() => {
     const video = document.getElementById("omni-execution-video");
-    window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [], timestamps: {}, geometryAtStart: {} };
+    window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [],
+      timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [] };
+    const rgbPanel = document.getElementById("omni-rgb-viewer");
+    const optimizer = document.getElementById("fridge-optimizer-view");
+    const geometryState = document.getElementById("fridge-geometry-state");
     function sample() {
       const evidence = window.workbenchEvidence;
       const proposalView = document.getElementById("fridge-run-proposals");
+      if (!rgbPanel.hidden && !optimizer.hidden) {
+        evidence.rgbAfter3D ||= rgbPanel.getBoundingClientRect().top >= optimizer.getBoundingClientRect().top;
+      }
+      const penGrip = geometryState.textContent.match(/jaw motion to pen axis: (\d+\.\d+)°/);
+      if (penGrip && !evidence.penGripAngles.includes(penGrip[1])) evidence.penGripAngles.push(penGrip[1]);
       evidence.proposals ||= !proposalView.hidden && proposalView.childElementCount === 9;
       const stage = document.getElementById("omni-stage-time").textContent;
       if (stage && stage !== evidence.stages.at(-1)) evidence.stages.push(stage);
@@ -73,7 +82,10 @@ for (const [route, task, stages] of cases) {
         "Blade tilt from vertical: 0.0° · blade to carrot axis: 90.0°");
     }
     if (task === "pen") {
-      await expect(page.locator("#fridge-geometry-state")).toHaveText("Pen tilt from vertical: 0.0°");
+      expect(evidence.rgbAfter3D).toBe(false);
+      expect(evidence.penGripAngles).toEqual(["90.0"]);
+      await expect(page.locator("#fridge-geometry-state")).toHaveText(
+        "Pen tilt from vertical: 0.0° · jaw motion to pen axis: 90.0°");
       await expect(page.locator("#fridge-constraints")).toContainText("Pen axis ⟂ cup-opening plane");
       await expect(page.getByText("Cup-opening normal", { exact: true })).toBeVisible();
       await page.locator("#omni-stage-source summary").click();

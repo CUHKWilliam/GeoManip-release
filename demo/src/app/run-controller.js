@@ -135,7 +135,7 @@ function paint(model = {}) {
 
 function load3D() {
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule ??= import("../views/trajectory-view.js?v=2").then(({ createOptimizerView }) => {
+  optimizerModule ??= import("../views/trajectory-view.js?v=3").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);
@@ -224,7 +224,6 @@ export function configureRun(phases, index, availableSources, urls, updateStage,
   repository = urls;
   presentStage = updateStage;
   openingFrames = frames;
-  if (workbench !== taskWorkbench) grid.removeAttribute("data-live-geometry");
   workbench = taskWorkbench;
   setStage(phases[index]);
   const saved = results.get(stage);
@@ -380,7 +379,6 @@ async function analyzeWorkbenchStage(run) {
   const { signal } = run;
   if (stageNumber() === 1) await inspectWorkbenchParts(run);
   const reconstructed = workbench.platform === "omni";
-  if (reconstructed) grid.setAttribute("data-live-geometry", "");
   if (stage.action === "close") await actuateGripper(1, signal);
   let start = world.pose;
   let plan;

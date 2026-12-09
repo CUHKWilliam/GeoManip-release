@@ -7,6 +7,11 @@ const cylinderAxis = new THREE.Vector3(0, 1, 0);
 const viewPosition = new THREE.Vector3(1.54, 1.51, 1.59);
 const viewTarget = new THREE.Vector3(.30, .03, .39);
 const orientationOffset = new THREE.Quaternion().setFromAxisAngle(up, -Math.PI / 2);
+// The Fetch mesh approaches along X and its jaws travel along Y. Roll around
+// the approach axis for the pen so the jaws travel across its shaft.
+const penGripperOffset = orientationOffset.clone().multiply(
+  new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2),
+);
 const sceneColors = { hinge: 0xf7ae73, trial: 0x91beff, planned: 0x69784f, solution: 0xc7fb6f };
 
 function box(parent, size, center, material) {
@@ -74,11 +79,15 @@ function createGripper(scene, render) {
   }).catch((error) => {
     console.warn("Fetch gripper assets could not load", error);
   });
-  return { pose, setGap: (closure = 0) => {
-    const travel = .05 * (1 - closure) + .003 * closure;
-    left.position.y = -.015425 - travel;
-    right.position.y = .015425 + travel;
-  } };
+  return {
+    pose,
+    setGap(closure = 0, closedCenter = .018425) {
+      const jawCenter = THREE.MathUtils.lerp(.065425, closedCenter, closure);
+      left.position.y = -jawCenter;
+      right.position.y = jawCenter;
+    },
+    closingDirection: (direction) => direction.set(0, 1, 0).applyQuaternion(pose.quaternion),
+  };
 }
 
 function polyline(points, radius, material, cylinder) {
@@ -291,6 +300,8 @@ export function createOptimizerView(viewport) {
     const poses = solution?.solution;
     const doorStart = THREE.MathUtils.degToRad(angle ?? 0);
     door.rotation.z = doorStart;
+    const penGrip = Boolean(workbench?.penAxis);
+    const gripperOffset = penGrip ? penGripperOffset : orientationOffset;
     gripper.pose.visible = Boolean(pose) && !workbench?.sensor;
     if (poses?.length && cursor !== undefined) {
       const index = cursor * (poses.length - 1);
@@ -299,7 +310,7 @@ export function createOptimizerView(viewport) {
       const mix = index - Math.floor(index);
       gripper.pose.position.copy(positionFrom.fromArray(first).lerp(positionTo.fromArray(second), mix));
       orientationFrom.fromArray(first, 3).slerp(orientationTo.fromArray(second, 3), mix);
-      gripper.pose.quaternion.copy(orientationFrom).multiply(orientationOffset);
+      gripper.pose.quaternion.copy(orientationFrom).multiply(gripperOffset);
       if (followHinge) {
         const handleAngle = Math.atan2(gripper.pose.position.y, gripper.pose.position.x);
         const reference = Math.atan2(poses[0][1], poses[0][0]);
@@ -307,15 +318,17 @@ export function createOptimizerView(viewport) {
       }
     } else if (pose) {
       gripper.pose.position.fromArray(pose);
-      gripper.pose.quaternion.fromArray(pose, 3).multiply(orientationOffset);
+      orientationFrom.fromArray(pose, 3);
+      gripper.pose.quaternion.copy(orientationFrom).multiply(gripperOffset);
     }
-    gripper.setGap(closing);
+    // The 14 mm pen needs a narrower closed gap than the cabinet handle.
+    gripper.setGap(closing, penGrip ? .008425 : undefined);
     hand.visible = Boolean(pose && workbench?.sensor);
     if (hand.visible) hand.position.copy(gripper.pose.position);
     if (workbench?.rest) {
       if (closing > .5) {
         workbench.moving.position.copy(gripper.pose.position);
-        workbench.moving.quaternion.copy(gripper.pose.quaternion).multiply(orientationOffset.clone().invert());
+        workbench.moving.quaternion.copy(orientationFrom);
       } else {
         workbench.moving.position.set(...workbench.rest);
         workbench.moving.quaternion.identity();
@@ -332,11 +345,14 @@ export function createOptimizerView(viewport) {
     let geometryLabel = "";
     if (fixture?.id === "typing") {
       geometryLabel = closing >= .99 ? "Gripper closed" : closing > 0 ? "Gripper closing" : "Gripper open";
-    } else if (fixture?.id === "pen" && orientationGuide) {
-      const cosine = positionTo.fromArray(fixture.directions["pen axis"])
-        .applyQuaternion(workbench.moving.quaternion).dot(up);
-      const tilt = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(cosine, -1, 1)));
+    } else if (penGrip && (orientationGuide || closing > .5)) {
+      const penDirection = positionTo.fromArray(fixture.directions["pen axis"])
+        .applyQuaternion(workbench.moving.quaternion);
+      const tilt = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(penDirection.dot(up), -1, 1)));
+      const jawAngle = THREE.MathUtils.radToDeg(Math.acos(
+        Math.min(1, Math.abs(penDirection.dot(gripper.closingDirection(positionFrom))))));
       geometryLabel = `Pen tilt from vertical: ${tilt.toFixed(1)}°`;
+      if (closing > .5) geometryLabel += ` · jaw motion to pen axis: ${jawAngle.toFixed(1)}°`;
     } else if (fixture?.id === "carrot" && orientationGuide) {
       const normalDot = positionTo.fromArray(fixture.directions["blade normal"])
         .applyQuaternion(workbench.moving.quaternion).dot(up);
