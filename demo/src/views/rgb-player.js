@@ -86,7 +86,10 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
     signal.throwIfAborted();
     if (token !== owner) throw new DOMException("RGB view changed", "AbortError");
     video.pause();
-    if (video.seeking || Math.abs(video.currentTime - first) > MAX_START_DRIFT_SECONDS) {
+    const continuing = !video.hidden && clip.completedAt === first;
+    clip.completedAt = undefined;
+    // Keep the displayed frame between consecutive intervals of the same clip.
+    if (!continuing && (video.seeking || Math.abs(video.currentTime - first) > MAX_START_DRIFT_SECONDS)) {
       video.hidden = true;
       const seeking = waitForMedia(video, "seeked", signal);
       video.currentTime = first;
@@ -94,7 +97,7 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
     }
     signal.throwIfAborted();
     if (token !== owner) throw new DOMException("RGB view changed", "AbortError");
-    if (Math.abs(video.currentTime - first) > MAX_START_DRIFT_SECONDS) {
+    if (!continuing && Math.abs(video.currentTime - first) > MAX_START_DRIFT_SECONDS) {
       throw new Error("The RGB clip could not seek to the execution interval.");
     }
     if (video.readyState < 2) await waitForMedia(video, "canplay", signal);
@@ -137,6 +140,7 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
             onTime(time);
             if (progress === 1) {
               video.pause();
+              clip.completedAt = end;
               finish();
             }
             else if (now - lastAdvance > MEDIA_TIMEOUT_MS) finish(new Error("RGB playback stalled during execution."));

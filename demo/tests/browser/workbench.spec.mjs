@@ -17,7 +17,7 @@ async function watchExecution(page) {
     const video = document.getElementById("omni-execution-video");
     window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [],
       timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [], keyStates: {},
-      runStages: [], runActivities: [] };
+      runStages: [], runActivities: [], penFramesBeforePlayback: [], penRewinds: [], sawSeparateSensor: false };
     const rgbPanel = document.getElementById("omni-rgb-viewer");
     const optimizer = document.getElementById("fridge-optimizer-view");
     const geometryState = document.getElementById("fridge-geometry-state");
@@ -36,6 +36,10 @@ async function watchExecution(page) {
       const states = window.workbenchEvidence.keyStates[stage] ??= [];
       if (states.at(-1) !== geometry) states.push(geometry);
     }).observe(geometryState, { childList: true });
+    const rgb = document.getElementById("omni-rgb-frame");
+    const sensorPreview = document.getElementById("workbench-sensor-preview");
+    let penPlaybackStarted = false;
+    let lastPenTime = 0;
     function sample() {
       const evidence = window.workbenchEvidence;
       const proposalView = document.getElementById("fridge-run-proposals");
@@ -48,6 +52,18 @@ async function watchExecution(page) {
       const stage = document.getElementById("omni-stage-time").textContent;
       if (stage && stage !== evidence.stages.at(-1)) evidence.stages.push(stage);
       const step = document.querySelector("#fridge-trace-steps [aria-current]")?.textContent;
+      if (document.querySelector('#omni-picker [data-id="pen"][aria-pressed="true"]') &&
+          document.getElementById("omni-run-bar").hasAttribute("data-running")) {
+        evidence.sawSeparateSensor ||= !sensorPreview.hidden && sensorPreview.contains(proposalView);
+        if (!video.hidden && video.readyState >= 2) {
+          penPlaybackStarted = true;
+          if (video.currentTime < lastPenTime) evidence.penRewinds.push([lastPenTime, video.currentTime]);
+          lastPenTime = video.currentTime;
+        } else if (!penPlaybackStarted && !rgb.hidden) {
+          const asset = rgb.getAttribute("src");
+          if (!evidence.penFramesBeforePlayback.includes(asset)) evidence.penFramesBeforePlayback.push(asset);
+        }
+      }
       if (step && !evidence.steps.includes(step)) evidence.steps.push(step);
       if (!video.hidden && !video.paused && video.readyState >= 2) {
         if (step !== "Follow solved path" && step !== "Close command") evidence.unexpected.push(step);
@@ -111,6 +127,9 @@ for (const [route, task, stages] of cases) {
         "Blade tilt from vertical: 0.0° · blade to carrot axis: 90.0°");
     }
     if (task === "pen") {
+      expect(evidence.sawSeparateSensor).toBe(true);
+      expect(evidence.penFramesBeforePlayback).toEqual(["assets/workbench/pen/motion-0.webp"]);
+      expect(evidence.penRewinds).toEqual([]);
       expect(evidence.rgbAfter3D).toBe(false);
       expect(evidence.penGripAngles).toEqual(["90.0"]);
       await expect(page.locator("#fridge-geometry-state")).toHaveText(
@@ -174,8 +193,9 @@ test("pen stage inspection keeps RGB at the last executed boundary", async ({ pa
     release3D();
   }
   await expect(page.getByRole("button", { name: "Run stage 2", exact: true })).toBeEnabled({ timeout: 35_000 });
-  await expect(still).toHaveAttribute("src", /pen\/motion-3\.webp$/);
-  await expect(clip).toBeHidden();
+  await expect(clip).toBeVisible();
+  await expect.poll(() => clip.evaluate(video => video.paused)).toBe(true);
+  await expect(page.locator("#omni-frame-time")).toHaveText("2.45 s");
 
   await stageButtons.nth(3).click();
   await expect(still).toHaveAttribute("src", /pen\/motion-3\.webp$/);

@@ -1,4 +1,4 @@
-import { createRgbPlayer } from "./rgb-player.js?v=5";
+import { createRgbPlayer } from "./rgb-player.js?v=6";
 import { repository } from "../app/task-catalog.js?v=2";
 import { line, showPython } from "./code-view.js";
 
@@ -7,6 +7,9 @@ const viewer = $("omni-rgb-viewer");
 const rgb = $("omni-rgb-frame");
 const executionVideo = $("omni-execution-video");
 const canvas = $("fridge-part-frame");
+const rgbMedia = rgb.parentElement;
+const sensorPreview = $("workbench-sensor-preview");
+const sensorFrame = $("workbench-sensor-frame");
 const controls = $("fridge-views");
 const detail = $("fridge-mask-detail");
 const sourceLink = $("fridge-mask-source");
@@ -149,6 +152,7 @@ export function showStagePerception(key, stageReference, stageTitle, vision) {
 export function setPlaybackActive(active) {
   viewer.toggleAttribute("data-running", active);
   controls.inert = active;
+  if (!active && closeWorkbenchSensor()) view = "rgb";
   if (!active && !proposals.hidden) {
     view = "rgb";
     render();
@@ -185,6 +189,7 @@ export const followExecutionVideo = rgbPlayer.play;
 
 export function restoreExecutionRGB() {
   view = "rgb";
+  if (closeWorkbenchSensor()) return;
   if (executionTime === undefined) {
     render();
     return;
@@ -196,10 +201,11 @@ export function restoreExecutionRGB() {
   showDescription("Recorded reference RGB · paused", "");
 }
 
-export async function showExecutedBoundary(frame, signal) {
+export async function showExecutedBoundary(frame, signal, keepVideo = false) {
   if (!frame) return;
-  const request = ++revision;
   reference = frame;
+  if (keepVideo && !executionVideo.hidden) return;
+  const request = ++revision;
   showReference(frame.asset, frame.time, "Recorded RGB at the completed stage");
   try {
     await rgb.decode();
@@ -272,7 +278,7 @@ export async function rankProposals(records, target, expected, signal, animate, 
   showOverlayMode();
   proposals.replaceChildren(...tiles.map(({ tile }) => tile));
   proposals.hidden = false;
-  showDescription(`${records.length} SAM proposals · ${target}`, "");
+  showMaskDescription(`${records.length} SAM proposals · ${target}`);
   await animate(200, signal, () => {});
   compare();
 
@@ -295,7 +301,7 @@ export async function rankProposals(records, target, expected, signal, animate, 
   });
   tiles.at(-1).tile.removeAttribute("data-checking");
   if (best.id !== expected) throw new Error(`The ranked ${target} mask differs from the stored choice.`);
-  showDescription(`Selected #${best.id} · ${target} · ${(best.score * 100).toFixed(1)}% IoU`, "");
+  showMaskDescription(`Selected #${best.id} · ${target} · ${(best.score * 100).toFixed(1)}% IoU`);
   await animate(200, signal, () => {});
 }
 
@@ -353,8 +359,9 @@ function drawCrop(box) {
 
 function showOverlayMode(keepVideo = false) {
   canvas.hidden = true;
-  if (!keepVideo) rgbPlayer.hide();
   proposals.hidden = true;
+  if (!sensorPreview.hidden) return;
+  if (!keepVideo) rgbPlayer.hide();
   candidatePanel.hidden = true;
   rgb.parentElement.hidden = false;
   viewer.dataset.overlay = view;
@@ -381,10 +388,11 @@ export async function revealWorkbenchMask(part, signal, animate) {
   ++revision;
   view = "masks";
   showOverlayMode();
-  showReference(workbenchVision.asset, workbenchVision.time, "Recorded RGB for segmentation");
-  await rgb.decode();
+  const base = sensorPreview.hidden ? rgb : sensorFrame;
+  if (base === rgb) showReference(workbenchVision.asset, workbenchVision.time, "Recorded RGB for segmentation");
+  await base.decode();
   signal.throwIfAborted();
-  showDescription(`RGB + ${part.label}${part.manual ? " · annotated" : ""}`, "");
+  showMaskDescription(`RGB + ${part.label}${part.manual ? " · annotated" : ""}`);
   canvas.hidden = false;
   const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600;
   await animate(duration, signal, (elapsed) => {
@@ -394,10 +402,32 @@ export async function revealWorkbenchMask(part, signal, animate) {
   });
 }
 
+function showMaskDescription(label) {
+  if (sensorPreview.hidden) {
+    showDescription(label, "");
+  } else {
+    $("workbench-sensor-label").textContent = `Segmentation reference · ${workbenchVision.time.toFixed(2)} s · ${label}`;
+  }
+}
+
+function closeWorkbenchSensor() {
+  if (sensorPreview.hidden) return false;
+  sensorPreview.hidden = canvas.hidden = proposals.hidden = true;
+  rgbMedia.append(canvas, proposals);
+  return true;
+}
+
 export function showWorkbenchSensor() {
   ++revision;
   view = "rgb";
   showOverlayMode();
+  if (Number.isFinite(workbenchVision.time) && workbenchVision.time !== reference?.time) {
+    sensorFrame.src = `assets/${workbenchVision.asset}`;
+    sensorFrame.parentElement.append(canvas, proposals);
+    sensorPreview.hidden = false;
+    showMaskDescription("Recorded RGB");
+    return;
+  }
   showReference(workbenchVision.asset, workbenchVision.time, "Recorded RGB for segmentation");
   showDescription(workbenchVision.platform === "meta" ? "MuJoCo RGB-D capture" : "Original RGB · segmentation reference", "");
 }

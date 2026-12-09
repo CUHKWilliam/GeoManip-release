@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js?v=8"></script>
-  <link rel="stylesheet" href="styles/workbench.css?v=5">
+  <script type="module" src="app/main.js?v=9"></script>
+  <link rel="stylesheet" href="styles/workbench.css?v=6">
 </head>
 <body>
   <header class="site-header">
@@ -133,6 +133,12 @@
             <label class="omni-target" for="fridge-target-angle">Example door target <select id="fridge-target-angle"><option value="45">45°</option><option value="55">55°</option><option value="60" selected>60°</option><option value="65">65°</option><option value="70">70°</option></select></label>
             <ol id="fridge-trace-steps" aria-label="Analysis progress"></ol>
             <output id="fridge-trace-status" class="console-result" aria-live="polite">Run the stage to follow each Python operation and its geometry.</output>
+            <figure id="workbench-sensor-preview" class="workbench-sensor-preview" hidden>
+              <figcaption id="workbench-sensor-label"></figcaption>
+              <div class="workbench-sensor-media">
+                <img id="workbench-sensor-frame" alt="Recorded RGB used for part segmentation" width="480" height="480">
+              </div>
+            </figure>
             <div id="fridge-trace-output" hidden>
               <div class="code-head"><span id="fridge-trace-source">Python</span><a id="fridge-trace-link">View source</a></div>
               <div class="trace-block-heading"><strong id="fridge-trace-block"></strong><span id="fridge-trace-range"></span></div>

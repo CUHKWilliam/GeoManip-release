@@ -2,7 +2,7 @@ import { createPythonClient } from "../compute/python-client.js?v=6";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecutionVideo, graspCostInput,
   hingeSegmentationInput, preloadExecutionVideo, rankProposals, revealFridgeMask, revealWorkbenchMask,
-  restoreExecutionRGB, setPlaybackActive, showExecutedBoundary, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=5";
+  restoreExecutionRGB, setPlaybackActive, showExecutedBoundary, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=6";
 
 const $ = (id) => document.getElementById(id);
 const evaluate = createPythonClient();
@@ -495,7 +495,7 @@ async function analyzeWorkbenchStage(run) {
     await actuateGripper(closing, signal, plan);
   }
   reportActivity("Updating the final RGB frame…");
-  await showExecutedBoundary(stage.motion.at(-1), signal);
+  await showExecutedBoundary(stage.motion.at(-1), signal, workbench.fixture.id === "pen");
   signal.throwIfAborted();
   setProgress(progress.children.length);
   showPathReview(plan);
