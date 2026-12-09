@@ -7,6 +7,8 @@ import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecut
 const $ = (id) => document.getElementById(id);
 const evaluate = createPythonClient();
 const runButton = $("fridge-trace-play");
+const stepButton = $("fridge-trace-step");
+const stageStrip = $("omni-stages");
 const output = $("fridge-trace-output");
 const status = $("fridge-trace-status");
 const code = $("fridge-trace-code");
@@ -39,6 +41,18 @@ let lastModel;
 let resolvedPlan;
 let world = initialWorld;
 const results = new Map();
+let nextStage = 0;
+let plans = {};
+
+function updateStageControls() {
+  const canStep = stages.length && (!workbench || workbench.fixture.id === "pen");
+  stepButton.hidden = !canStep;
+  stepButton.disabled = Boolean(activeRun);
+  stepButton.textContent = `Run stage ${nextStage < stages.length ? nextStage + 1 : 1}`;
+  for (const [index, button] of [...stageStrip.children].entries()) {
+    button.toggleAttribute("data-complete", results.has(stages[index]));
+  }
+}
 
 function setProgress(index) {
   for (const [i, step] of [...progress.children].entries()) {
@@ -191,7 +205,8 @@ function setStage(phase, startWorld = startPose()) {
     return step;
   }));
   if (stage) {
-    status.value = "Run to solve all stages in this browser.";
+    status.value = stepButton.hidden ? "Run to solve all stages in this browser." :
+      "Run all stages, or execute one stage at a time.";
     paint();
   }
 }
@@ -203,6 +218,7 @@ function finishRun(run) {
   activeRun = undefined;
   runButton.textContent = "Run";
   targetInput.disabled = false;
+  updateStageControls();
 }
 
 function setSegmentation(active) {
@@ -219,12 +235,18 @@ function stopRun() {
 
 export function configureRun(phases, index, availableSources, urls, updateStage, frames = [], taskWorkbench) {
   stopRun();
+  if (stages !== phases) {
+    results.clear();
+    nextStage = 0;
+    plans = {};
+  }
   stages = phases;
   sources = availableSources;
   repository = urls;
   presentStage = updateStage;
   openingFrames = frames;
   workbench = taskWorkbench;
+  updateStageControls();
   setStage(phases[index]);
   const saved = results.get(stage);
   if (!saved) return;
@@ -458,7 +480,7 @@ async function analyzeStage(run, plans, targetAngle) {
   if (stage.hold) {
     showStatement("execute", "self.env.sleep(2.0)");
     paint({ solution: plans.open });
-    status.value = `Final door pose · ${targetAngle}° · maximum sampled radius error ${(plans.open.maxError * 1000).toFixed(2)} mm.`;
+    status.value = `Final door pose · ${world.angle}° · maximum sampled radius error ${(plans.open.maxError * 1000).toFixed(2)} mm.`;
     setProgress(1);
     return;
   }
@@ -564,45 +586,59 @@ export function prepareSolver(signal) {
   });
 }
 
-runButton.addEventListener("click", async () => {
-  if (activeRun) { stopRun(); return; }
+async function runStages(singleStage) {
   if (!stages.length || !sources) return;
   const run = new AbortController();
   activeRun = run;
   prepareSolver(run.signal);
   load3D();
-  results.clear();
-  const plans = {};
-  world = startPose();
+  if (!singleStage || nextStage === stages.length) {
+    results.clear();
+    nextStage = 0;
+    plans = {};
+  }
+  updateStageControls();
+  const end = singleStage ? nextStage + 1 : stages.length;
   const target = Number(targetInput.value);
   runButton.textContent = "Stop";
   targetInput.disabled = true;
   preloadExecutionVideo(workbench?.video ?? "fridge/motion.mp4", run.signal);
   setPlaybackActive(true);
-  grid.scrollIntoView({ block: "start" });
+  if (!singleStage) grid.scrollIntoView({ block: "start" });
   try {
-    for (const [index, phase] of stages.entries()) {
+    for (let index = nextStage; index < end; index++) {
+      const phase = stages[index];
+      const before = index ? results.get(stages[index - 1]).after : startPose();
       presentStage(index, true);
-      const before = world;
       setStage(phase, before);
       await analyzeStage(run, plans, target);
       run.signal.throwIfAborted();
-      results.set(phase, { source: shownSource, line: lineIndex, plan: resolvedPlan, before, model: lastModel, status: status.value });
+      status.value = `Stage ${index + 1} of ${stages.length} complete.\n${status.value}`;
+      results.set(phase, { source: shownSource, line: lineIndex, plan: resolvedPlan,
+        before, after: world, model: lastModel, status: status.value });
+      nextStage = index + 1;
+      updateStageControls();
       // Yield once so the completed stage is painted before advancing.
       await new Promise(requestAnimationFrame);
       run.signal.throwIfAborted();
     }
-    status.value = `Completed ${stages.length} stages.\n${status.value}`;
+    if (nextStage === stages.length) status.value = `Completed ${stages.length} stages.\n${status.value}`;
   } catch (error) {
     if (!run.signal.aborted) {
-      console.error("Fridge run stopped", error);
+      console.error("Workbench run stopped", error);
       status.dataset.error = "";
       status.value = `Run stopped · ${String(error.message).trim().split("\n").at(-1)}`;
     }
   } finally {
     finishRun(run);
   }
+}
+
+runButton.addEventListener("click", () => {
+  if (activeRun) stopRun();
+  else void runStages(false);
 });
+stepButton.addEventListener("click", () => { if (!activeRun) void runStages(true); });
 
 $("fridge-view-reset").addEventListener("click", () => optimizerView?.reset());
 trialInput.addEventListener("input", () => {

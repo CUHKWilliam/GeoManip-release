@@ -95,6 +95,26 @@ for (const [route, task, stages] of cases) {
   });
 }
 
+for (const task of ["fridge", "pen"]) {
+  test(`${task} waits for each stage and resumes the solved state`, async ({ page }) => {
+    await select(page, "#omnigibson", task);
+    for (let number = 1; number <= 4; number++) {
+      await page.getByRole("button", { name: `Run stage ${number}`, exact: true }).click();
+      await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled({ timeout: 35_000 });
+      await expect(page.locator("#omni-stage-time")).toHaveText(`Stage ${number} of 4`);
+      await expect(page.locator("#omni-stages [data-complete]")).toHaveCount(number);
+      await expect(page.locator("#fridge-trace-status")).toContainText(`Stage ${number} of 4 complete.`);
+      if (task === "pen" && number === 2) {
+        await expect(page.locator("#fridge-geometry-state")).toHaveText(
+          "Pen tilt from vertical: 0.0° · jaw motion to pen axis: 90.0°");
+      }
+      if (number < 4) await expect(page.getByRole("button", { name: `Run stage ${number + 1}` })).toBeEnabled();
+    }
+    await expect(page.locator("#fridge-trace-status")).toContainText("Completed 4 stages.");
+    if (task === "fridge") await expect(page.locator("#fridge-trace-status")).toContainText("Final door pose · 60°");
+  });
+}
+
 test("task switching clears a pending run and restores the fridge candidate picker", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await select(page, "#omnigibson", "fridge");
