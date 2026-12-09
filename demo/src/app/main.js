@@ -1,7 +1,7 @@
 import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=5";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=5";
-import { configureRun, prepareSolver } from "./run-controller.js?v=5";
+import { configureRun, prepareSolver } from "./run-controller.js?v=6";
 import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=2";
 
 const $ = (id) => document.getElementById(id);
@@ -170,7 +170,7 @@ function mountPlatform() {
     button.textContent = task.title;
     button.addEventListener("click", () => {
       void selectTask(task);
-      prepareSolver();
+      prepareSolver(platform);
     });
     return button;
   }));
@@ -193,7 +193,7 @@ try {
   const prepareStudio = () => {
     if (["#studio", "#omnigibson"].includes(location.hash)) {
       mountPlatform();
-      prepareSolver();
+      prepareSolver(platform);
     }
   };
   prepareStudio();

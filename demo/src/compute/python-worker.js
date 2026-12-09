@@ -11,11 +11,16 @@ async function asset(url) {
   return response.text();
 }
 
-async function openPython() {
+async function openPython(platform, kind) {
   importScripts(pyodideURL + "pyodide.js");
-  const python = await loadPyodide({ indexURL: pyodideURL });
-  await python.loadPackage("numpy");
-  python.runPython(await asset("../python/cost_runtime.py"));
+  // Meta-World evaluates mask geometry before solving. Make NumPy available
+  // for that step while the path solver continues loading SciPy.
+  const packageToLoad = platform === "meta" || kind === "mask" ? "numpy" : "scipy";
+  const [python, costs] = await Promise.all([
+    loadPyodide({ indexURL: pyodideURL, packages: [packageToLoad] }),
+    asset("../python/cost_runtime.py"),
+  ]);
+  python.runPython(costs);
   return python;
 }
 
@@ -44,7 +49,7 @@ function preparePathSolver() {
 async function evaluateRequest(data) {
   try {
     const kind = data.payload.type;
-    runtime ??= openPython();
+    runtime ??= openPython(data.payload.platform, kind);
     if (kind === "prepare-solver") {
       await preparePathSolver();
       self.postMessage({ id: data.id, result: null });

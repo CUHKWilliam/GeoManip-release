@@ -19,7 +19,7 @@ export function createPythonClient({ WorkerClass = globalThis.Worker } = {}) {
   }
 
   function openWorker() {
-    const owner = new WorkerClass(new URL("./python-worker.js?v=2", import.meta.url));
+    const owner = new WorkerClass(new URL("./python-worker.js?v=6", import.meta.url));
     const fail = () => reset(owner, new Error("The Python worker could not start or decode a message."));
     owner.addEventListener("error", fail);
     owner.addEventListener("messageerror", fail);

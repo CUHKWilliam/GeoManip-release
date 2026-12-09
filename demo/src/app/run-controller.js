@@ -1,4 +1,4 @@
-import { createPythonClient } from "../compute/python-client.js?v=2";
+import { createPythonClient } from "../compute/python-client.js?v=6";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecutionVideo, graspCostInput,
   hingeSegmentationInput, preloadExecutionVideo, rankProposals, revealFridgeMask, revealWorkbenchMask,
@@ -600,8 +600,8 @@ async function analyzeStage(run, plans, targetAngle) {
     `\nReached all ${plan.solution.length} waypoints in the 3D view.`;
 }
 
-export function prepareSolver(signal) {
-  void evaluate({ type: "prepare-solver" }, { signal }).catch(() => {
+export function prepareSolver(platform, signal) {
+  void evaluate({ type: "prepare-solver", platform }, { signal }).catch(() => {
     // A task request retries initialization if the background load fails.
   });
 }
@@ -610,7 +610,7 @@ async function runStages(singleStage) {
   if (!stages.length || !sources) return;
   const run = new AbortController();
   activeRun = run;
-  prepareSolver(run.signal);
+  prepareSolver(workbench?.platform ?? "omni", run.signal);
   load3D();
   if (!singleStage || nextStage === stages.length) {
     results.clear();
