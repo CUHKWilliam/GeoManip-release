@@ -1,6 +1,6 @@
 # GeoManip Demo Studio
 
-An executable browser companion to [GeoManip](https://arxiv.org/abs/2501.09783). Explore eight tasks across OmniGibson and Meta-World. Each Run shows segmentation candidates, the selected geometry, executable constraint code, a live waypoint solve, and the reference RGB synchronized to the displayed path.
+An executable browser companion to [GeoManip](https://arxiv.org/abs/2501.09783). Explore eight tasks across OmniGibson, Meta-World, and the FANUC Isaac Sim pour. Each Run shows segmentation candidates, the selected geometry, executable constraint code, a live waypoint solve, and the reference RGB synchronized to the displayed path.
 
 ## Run locally
 
@@ -11,13 +11,15 @@ npm ci
 npm run dev
 ```
 
-Open [OmniGibson](http://127.0.0.1:8765/#omnigibson) or [Meta-World](http://127.0.0.1:8765/#studio), select a task, and press **Run**. The default build uses pinned Pyodide on jsDelivr. For a self-hosted build without browser CDN requests:
+Open [OmniGibson](http://127.0.0.1:8765/#omnigibson) or [Meta-World](http://127.0.0.1:8765/#studio), select a task, and press **Run all stages**. The default build uses pinned Pyodide on jsDelivr. For a self-hosted build without browser CDN requests:
 
 ```bash
 python3 tools/fetch_pyodide.py
 GEOMANIP_RUNTIME=local npm run build
 npm run serve
 ```
+
+The FANUC demo uses the saved subgoals from `physx_attempt_16`. It re-solves the TCP path with the same GeoManip bundle, then plays the matching Isaac Sim footage through cup recovery. The packaged [FANUC inputs and provenance](public/assets/workbench/fanuc-pour/task.json) record the original objective, saved path, source hashes, and measured water transfer.
 
 Deploy the generated `dist/` directory on a static server. Use HTTP or HTTPS and return the correct content types for JavaScript, WebAssembly and video. The source tree contains no hosting account configuration.
 

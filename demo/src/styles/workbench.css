@@ -317,3 +317,7 @@
   background: #091219;
 }
 #workbench-sensor-frame { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+#omni-rgb-viewer[data-fanuc] .omni-rgb-media { aspect-ratio: 4 / 3; background: #091219; }
+#omni-rgb-viewer[data-fanuc] #omni-rgb-frame { position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; }
+#omni-rgb-viewer[data-fanuc] .omni-rgb-media { max-height: 62vh; }

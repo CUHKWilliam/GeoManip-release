@@ -9,7 +9,7 @@ async function read(path) {
 export function loadWorkbench(task, platform) {
   if (!dataCache.has(task.id)) {
     dataCache.set(task.id, (async () => {
-      if (platform === "meta") return read(`${task.id}/task.json`);
+      if (platform === "meta" || task.platform === "fanuc") return read(`${task.id}/task.json`);
       const [vision, costs] = await Promise.all([read(`${task.id}/vision.json`), read(`${task.id}/costs.json`)]);
       const stages = task.phases.map((phase, index) => ({ ...phase, motion: vision.motion[index],
         programs: costs.costs[index], action: phase.action ?? (index === 0 ? (task.id === "typing" ? "close" : "grasp") : undefined) }));
@@ -24,16 +24,27 @@ export function loadWorkbench(task, platform) {
 
 export function prepareWorkbench(task, data, repository, sources) {
   const meta = data.platform === "meta";
-  const programURL = meta ? `${repository}vlm_query/${data.case}/` : `assets/workbench/${task.id}/costs.py`;
+  const fanuc = data.platform === "fanuc";
+  const programURL = meta ? `${repository}vlm_query/${data.case}/` :
+    `assets/workbench/${task.id}/${fanuc ? "task.json" : "costs.py"}`;
   const exportSource = (program, key, title) => {
     const length = program.source.split("\n").length;
     const url = meta ? programURL + program.file : programURL;
     sources[key] = { title, source: program.source, url, line: 1,
-      provenance: meta ? "Released GeoManip code for this Meta-World task." :
-        "Executable reconstruction using the task geometry and relations in the paper.",
+      provenance: program.provenance ?? (meta ? "Released GeoManip code for this Meta-World task." :
+        "Executable reconstruction using the task geometry and relations in the paper."),
       blocks: [{ title, first: 1, last: length }] };
     return { ...program, key, title };
   };
+
+  if (fanuc) {
+    const stages = data.stages.map((phase) => {
+      const program = exportSource({ source: phase.subgoalSource,
+        provenance: "Objective saved by the original FANUC planner." }, `${task.id}-${phase.id}`, "Original subgoal objective");
+      return { ...phase, code: [program.key, "path_solver"] };
+    });
+    return { ...data, stages, keepExecutionFrame: true, maxPlaybackRate: 1 };
+  }
 
   const perception = { ...data.perception, platform: data.platform,
     parts: data.perception.parts.map((part, index) => part.source ?
@@ -54,6 +65,5 @@ export function prepareWorkbench(task, data, repository, sources) {
   const referenceTiming = ["pen", "carrot"].includes(task.id);
   return { platform: data.platform, fixture: data.fixture, perception, stages,
     video: meta ? `${task.id}.mp4` : `workbench/${task.id}/motion.mp4`,
-    stepByDefault: task.id === "carrot",
     keepExecutionFrame: referenceTiming, maxPlaybackRate: referenceTiming ? 1 : undefined };
 }

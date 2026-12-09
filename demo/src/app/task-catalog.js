@@ -56,25 +56,7 @@ export const omniTasks = [
         code: ["execute", "pose", "path"] },
     ],
   },
-  {
-    id: "carrot", title: "Cut the carrot",
-    cache: "vlm_query/carrot-6", scene: "configs/og_scene_file_carrot.json",
-    phases: [
-      { at: 0, title: "Approach and grasp the knife", gripAt: 1.10, gripDuration: .65,
-        parts: ["Knife handle", "Gripper fingers"],
-        note: "Approach the handle and establish the grasp before moving the knife.",
-        code: ["grasp_action", "segment", "parser", "grasp"] },
-      { at: 3.60, title: "Lift and turn the blade upright", parts: ["Knife heading", "Carrot axis", "Table plane"],
-        note: "Lift the knife straight up from the table, then turn the edge downward at clearance.",
-        code: ["blade", "pose", "path", "generator"] },
-      { at: 4.70, title: "Position above the carrot", parts: ["Blade", "Carrot center"],
-        note: "Move the blade over the carrot. The shared planner passes the selected subgoal to the path solver.",
-        code: ["above", "path", "interpolation", "pose"] },
-      { at: 6.10, title: "Lower the blade to cut", pathEndAt: 8.60, parts: ["Blade", "Carrot", "Table"],
-        note: "Lower the blade from above the carrot to the cut point, then hold the final pose.",
-        code: ["execute", "path", "pose"] },
-    ],
-  },
+  { id: "fanuc-pour", title: "Pour water · FANUC", platform: "fanuc" },
 ];
 
 export const metaTasks = [

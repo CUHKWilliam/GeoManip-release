@@ -1,8 +1,8 @@
-import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=7";
+import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=8";
 import { bindStageCode, showPython } from "../views/code-view.js";
-import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=7";
-import { configureRun, prepareSolver } from "./run-controller.js?v=13";
-import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=4";
+import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=8";
+import { configureRun, prepareSolver } from "./run-controller.js?v=14";
+import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const selector = $("omni-source-select");
@@ -100,7 +100,7 @@ function presentPhase(index, resetRgb = false) {
     const initial = phases[0];
     const reference = initial.motion?.[0] ?? frameSources?.[active.id]?.[0];
     showStagePerception(active.id === "fridge" ? initial.frame : undefined,
-      reference, initial.title, workbench?.perception);
+      reference, initial.title, workbench?.perception, workbench?.platform === "fanuc");
   }
 }
 
@@ -137,7 +137,17 @@ async function selectTask(task) {
       "Original OmniGibson RGB. Browser costs use reconstructed scene geometry; SAM candidates were regenerated offline. The camera footage is synchronized to the displayed path progress.";
     const provenance = platform === "meta" ? "Registered MuJoCo geometry and published programs" :
       "Reconstructed geometry and released GeoManip planner";
-    $("fridge-path-note").firstChild.textContent = provenance + ". ";
+    const fanuc = workbench?.platform === "fanuc";
+    $("fridge-path-note").firstChild.textContent = fanuc ? "Planned TCP path in GeoManip solver coordinates." : provenance + ". ";
+    $("workbench-fetch-credit").hidden = fanuc;
+    $("fridge-optimizer-view").querySelector("h4").textContent = fanuc ? "Live GeoManip TCP path" : "Live 3D execution";
+    const runner = $("workbench-runner");
+    runner.href = fanuc ? "assets/workbench/fanuc-pour/task.json" :
+      `${releaseRepository}${platform === "meta" ? "metaworld_experiment" : "omnigibson_experiment"}`;
+    runner.textContent = fanuc ? "FANUC plan and provenance" : "Released runner";
+    if (fanuc) {
+      $("omni-record-note").textContent = "FANUC LR Mate 200iD · Isaac Sim recording. Each stage re-solves the Cartesian path from the saved GeoManip subgoal. The matching PhysX run measured 543 water particles reaching the plate.";
+    }
     $("fridge-optimizer-view").querySelector(".legend-joint").hidden = task.id !== "fridge";
     panel.hidden = strip.hidden = false;
     loading.hidden = true;
@@ -157,9 +167,8 @@ function mountPlatform() {
   if (platform === selected) return;
   platform = selected;
   const current = selected === "meta" ? metaTasks : omniTasks;
-  $("omni-picker").setAttribute("aria-label", selected === "meta" ? "Meta-World task" : "OmniGibson task");
-  $("omni-stages").setAttribute("aria-label", selected === "meta" ? "Meta-World stages" : "OmniGibson stages");
-  $("workbench-runner").href = `${releaseRepository}${selected === "meta" ? "metaworld_experiment" : "omnigibson_experiment"}`;
+  $("omni-picker").setAttribute("aria-label", selected === "meta" ? "Meta-World task" : "OmniGibson and FANUC tasks");
+  $("omni-stages").setAttribute("aria-label", selected === "meta" ? "Meta-World stages" : "OmniGibson and FANUC stages");
   $("omni-open").hidden = selected === "omni";
   $("meta-open").hidden = selected === "meta";
   $(`${selected}-host`).append($("simulation-workbench"));

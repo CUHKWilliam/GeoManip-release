@@ -34,6 +34,7 @@ let liveHinge;
 let candidates;
 let candidateData;
 let workbenchVision;
+let fanucRecording = false;
 
 function loadKeyframes() {
   keyframes ??= fetch("assets/fridge/keyframes.json").then((response) => {
@@ -132,7 +133,9 @@ function showDescription(label, description, linkText, path) {
   }
 }
 
-export function showStagePerception(key, stageReference, stageTitle, vision) {
+export function showStagePerception(key, stageReference, stageTitle, vision, recordedInIsaac = false) {
+  fanucRecording = recordedInIsaac;
+  viewer.toggleAttribute("data-fanuc", fanucRecording);
   if (workbenchVision !== vision) candidateData = undefined;
   workbenchVision = vision;
   stageKey = key;
@@ -172,7 +175,8 @@ const rgbPlayer = createRgbPlayer(executionVideo, {
     view = "rgb";
     ++revision;
     showOverlayMode(true);
-    showDescription("Recorded reference RGB", "Synchronized with the live 3D execution.");
+    if (fanucRecording) showDescription("Isaac Sim recording", "");
+    else showDescription("Recorded reference RGB", "Synchronized with the live 3D execution.");
   },
   onTime(time) {
     executionTime = time;
@@ -180,7 +184,8 @@ const rgbPlayer = createRgbPlayer(executionVideo, {
     if ($("omni-frame-time").textContent !== caption) $("omni-frame-time").textContent = caption;
   },
   onFinish(stopped) {
-    showDescription(stopped ? "Recorded reference RGB · paused" : "Recorded reference RGB · stage complete", "");
+    const label = fanucRecording ? "Isaac Sim recording" : "Recorded reference RGB";
+    showDescription(`${label} · ${stopped ? "paused" : "stage complete"}`, "");
   },
 });
 
@@ -471,9 +476,9 @@ async function render() {
   candidatePicker.onchange = workbenchVision ? null : showCandidate;
   candidatePanel.querySelector(".candidate-prompts").hidden = Boolean(workbenchVision);
   if (view === "rgb") {
-    const simulator = workbenchVision?.platform === "meta" ? "MuJoCo" : "OmniGibson";
+    const simulator = fanucRecording ? "Isaac Sim" : workbenchVision?.platform === "meta" ? "MuJoCo" : "OmniGibson";
     showReference(reference?.asset, reference?.time, `Recorded ${simulator} frame · ${title}`);
-    showDescription("Original RGB", "");
+    showDescription(fanucRecording ? "Isaac Sim recording" : "Original RGB", "");
     return;
   }
 

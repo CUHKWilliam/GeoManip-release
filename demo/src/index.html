@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js?v=13"></script>
-  <link rel="stylesheet" href="styles/workbench.css?v=6">
+  <script type="module" src="app/main.js?v=14"></script>
+  <link rel="stylesheet" href="styles/workbench.css?v=7">
 </head>
 <body>
   <header class="site-header">
@@ -42,7 +42,7 @@
 
     <section class="section layout" id="omnigibson" aria-labelledby="omni-title">
       <div class="section-heading">
-        <p class="eyebrow">OmniGibson · Original paper demonstrations</p>
+        <p class="eyebrow">OmniGibson &amp; Isaac Sim · GeoManip demonstrations</p>
         <h2 id="omni-title">Geometry in action</h2>
         <p>Inspect the parts, cost functions, and solver output for a selected stage alongside its RGB reference frame.</p>
       </div>
@@ -54,8 +54,7 @@
       <div class="stage-strip" id="omni-stages" role="group" aria-label="OmniGibson stages"></div>
       <div class="omni-run-bar" id="omni-run-bar" hidden>
         <div class="omni-run-actions">
-          <button type="button" id="fridge-trace-play" class="stage-replay" hidden>Run</button>
-          <button type="button" id="fridge-trace-step" class="stage-replay" hidden>Run stage 1</button>
+          <button type="button" id="fridge-trace-play" class="stage-replay" hidden>Run all stages</button>
         </div>
         <div class="omni-run-readout" id="omni-run-readout" hidden>
           <p class="omni-run-status" role="status"><strong id="omni-run-stage"></strong><span id="omni-run-activity"></span></p>
@@ -117,7 +116,7 @@
               <button id="fridge-path-solved" class="stage-replay" type="button">Show solved path</button>
             </div>
           </section>
-          <p id="fridge-path-note" class="source-label" hidden>Live solve on example cabinet geometry. The 3D execution follows this run’s waypoints at illustrative speeds. <a href="https://github.com/fetchrobotics/fetch_ros/tree/d22b98f6c21577895f4d2e3a8bd54e329083732b/fetch_description">Fetch Robotics’ gripper meshes</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>).</p>
+          <p id="fridge-path-note" class="source-label" hidden>Live solve on example cabinet geometry. The 3D execution follows this run’s waypoints at illustrative speeds. <span id="workbench-fetch-credit"><a href="https://github.com/fetchrobotics/fetch_ros/tree/d22b98f6c21577895f4d2e3a8bd54e329083732b/fetch_description">Fetch Robotics’ gripper meshes</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>).</span></p>
           <section class="fridge-constraints" id="fridge-constraints" aria-label="Geometric constraints" hidden></section>
         </div>
         <div class="omni-description">

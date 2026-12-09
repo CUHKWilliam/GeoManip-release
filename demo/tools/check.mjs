@@ -50,17 +50,19 @@ async function validateParts(parts) {
 
 for (const frames of Object.values(await data("omni-frames/frames.json"))) await validateFrames(frames);
 const scenes = [
-  ["pen", "vision", 4], ["typing", "vision", 4], ["carrot", "vision", 4],
+  ["pen", "vision", 4], ["typing", "vision", 4], ["fanuc-pour", "task", 6],
   ["shelf-place", "task", 3], ["button-top", "task", 4], ["button-side", "task", 4], ["handle-press", "task", 3],
 ];
 for (const [id, kind, count] of scenes) {
   const scene = await data(`workbench/${id}/${kind}.json`);
-  await asset(scene.perception.asset);
-  await validateParts(scene.perception.parts);
+  if (scene.perception) {
+    await asset(scene.perception.asset);
+    await validateParts(scene.perception.parts);
+  }
   const stages = scene.motion ?? scene.stages.map(({ motion }) => motion);
   assert.equal(stages.length, count, `Stage count for ${id}`);
   for (const stage of stages) await validateFrames(stage);
-  await asset(kind === "vision" ? `workbench/${id}/motion.mp4` : `${id}.mp4`);
+  await asset(scene.video ?? (kind === "vision" ? `workbench/${id}/motion.mp4` : `${id}.mp4`));
 }
 const sources = await data("omni-source.json");
 for (const [key, entry] of Object.entries(sources)) {

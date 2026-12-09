@@ -2,7 +2,7 @@ import { createPythonClient } from "../compute/python-client.js?v=6";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecutionVideo, graspCostInput,
   hingeSegmentationInput, preloadExecutionVideo, rankProposals, revealFridgeMask, revealWorkbenchMask,
-  restoreExecutionRGB, setPlaybackActive, showExecutedBoundary, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=7";
+  restoreExecutionRGB, setPlaybackActive, showExecutedBoundary, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const evaluate = createPythonClient();
@@ -12,7 +12,6 @@ const runStage = $("omni-run-stage");
 const runActivity = $("omni-run-activity");
 const runElapsed = $("omni-run-elapsed");
 const runButton = $("fridge-trace-play");
-const stepButton = $("fridge-trace-step");
 const stageStrip = $("omni-stages");
 const output = $("fridge-trace-output");
 const status = $("fridge-trace-status");
@@ -47,17 +46,7 @@ let lastModel;
 let resolvedPlan;
 let world = initialWorld;
 const results = new Map();
-let nextStage = 0;
-let plans = {};
-
-function updateStageControls() {
-  const stepByDefault = workbench?.stepByDefault;
-  const canStep = stages.length && (!workbench || stepByDefault || workbench.fixture.id === "pen");
-  const stageLabel = `Run stage ${nextStage < stages.length ? nextStage + 1 : 1}`;
-  stepButton.hidden = !canStep;
-  stepButton.disabled = Boolean(activeRun);
-  if (!activeRun) runButton.textContent = stepByDefault ? stageLabel : "Run";
-  stepButton.textContent = stepByDefault ? "Run all stages" : stageLabel;
+function updateStageCompletion() {
   for (const [index, button] of [...stageStrip.children].entries()) {
     button.toggleAttribute("data-complete", results.has(stages[index]));
   }
@@ -164,7 +153,7 @@ function paint(model = {}) {
 function load3D() {
   if (optimizerModule) return optimizerModule;
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule = import("../views/trajectory-view.js?v=12").then(({ createOptimizerView }) => {
+  optimizerModule = import("../views/trajectory-view.js?v=13").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);
@@ -215,7 +204,8 @@ function setStage(phase, startWorld = startPose()) {
   delete status.dataset.error;
   resolvedPlan = undefined;
   const labels = phase?.close ? ["Pre-grasp pose", "Close command"] : phase?.hold ? ["Open pose"] :
-    ["Part geometry", "Geometric cost", "Live path solve", "Follow solved path"];
+    workbench?.platform === "fanuc" ? ["Original subgoal", "Live path solve", "Isaac Sim recording"] :
+      ["Part geometry", "Geometric cost", "Live path solve", "Follow solved path"];
   if (phase?.gripAt !== undefined) labels.push(phase.action === "release" ? "Release command" : "Close command");
   progress.replaceChildren(...labels.map((name) => {
     const step = document.createElement("li");
@@ -223,8 +213,7 @@ function setStage(phase, startWorld = startPose()) {
     return step;
   }));
   if (stage) {
-    status.value = stepButton.hidden ? "Run to solve all stages in this browser." :
-      "Run all stages, or execute one stage at a time.";
+    status.value = "Run all stages to solve and play the complete sequence.";
     paint();
   }
 }
@@ -237,7 +226,7 @@ function finishRun(run) {
   clearInterval(elapsedTimer);
   runBar.removeAttribute("data-running");
   targetInput.disabled = false;
-  updateStageControls();
+  runButton.textContent = "Run all stages";
 }
 
 function setSegmentation(active) {
@@ -258,8 +247,6 @@ export function configureRun(phases, index, availableSources, urls, updateStage,
   if (stages !== phases) {
     runReadout.hidden = true;
     results.clear();
-    nextStage = 0;
-    plans = {};
   }
   stages = phases;
   sources = availableSources;
@@ -267,10 +254,10 @@ export function configureRun(phases, index, availableSources, urls, updateStage,
   presentStage = updateStage;
   openingFrames = frames;
   workbench = taskWorkbench;
-  updateStageControls();
+  updateStageCompletion();
   const phase = phases[index];
   const saved = results.get(phase);
-  const latest = phases[nextStage - 1];
+  const latest = phases[results.size - 1];
   const completed = saved ? phase : latest;
   setStage(phase, (saved ?? results.get(latest))?.after);
   if (completed?.motion) void showExecutedBoundary(completed.motion.at(-1));
@@ -375,10 +362,12 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
     // Report the first waypoint again when the clip is ready to play.
     previousWaypoint = 0;
     // Some recordings hold the endpoint after the arm has stopped.
+    const span = motion[1] - motion[0];
     const activeSpan = (stage.pathEndAt ?? motion[1]) - motion[0];
-    const scale = (motion[1] - motion[0]) / activeSpan;
+    const playbackDuration = workbench?.platform === "fanuc" ? span * 1000 : duration || 450;
+    const scale = duration ? duration / playbackDuration * span / activeSpan : 1;
     const draw = scale === 1 ? showMotion : (elapsed) => showMotion(Math.min(duration, elapsed * scale));
-    await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, duration || 450, signal, draw,
+    await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, playbackDuration, signal, draw,
       workbench?.maxPlaybackRate);
   } else if (duration) await animateMotion(duration, signal, showMotion);
   world = { ...world, pose: poses.at(-1).slice(0, 7), angle, closing };
@@ -516,10 +505,44 @@ async function analyzeWorkbenchStage(run) {
     `\nReached all ${plan.solution.length} waypoints with synchronized RGB.`;
 }
 
+async function analyzeFanucStage(signal) {
+  showLine(stage.code[0], 1);
+  reportActivity("Reading the subgoal from the original FANUC solve…");
+  setProgress(1);
+  const plan = await evaluate({ type: "workbench-path", stage: "workbench", platform: "omni",
+    start: stage.planStart, goal: stage.planGoal }, {
+    signal,
+    onProgress: ({ phase, candidate }) => {
+      if (phase === "loading-scipy") reportActivity("Loading the GeoManip planner…");
+      if (phase === "solving") {
+        showStatement("path_solver", "opt_result = minimize");
+        reportActivity("Solving FANUC TCP waypoints…");
+      }
+      if (candidate) paint({ trial: candidate });
+    },
+  });
+  signal.throwIfAborted();
+  const matches = plan.solution.length === stage.expectedPath.length && plan.solution.every((pose, index) => {
+    const expected = stage.expectedPath[index];
+    const orientationDot = pose.slice(3, 7).reduce((sum, value, axis) => sum + value * expected[axis + 3], 0);
+    return Math.abs(orientationDot) > .99999 &&
+      pose.slice(0, 3).every((value, axis) => Math.abs(value - expected[axis]) < .0001);
+  });
+  if (!plan.accepted || !matches) throw new Error("The GeoManip path could not be reproduced from the saved FANUC poses.");
+  setProgress(2);
+  await followPath(plan, signal, false, 0);
+  await showExecutedBoundary(stage.motion.at(-1), signal, true);
+  signal.throwIfAborted();
+  setProgress(progress.children.length);
+  showPathReview(plan);
+  status.value = `Reproduced ${plan.solution.length} TCP waypoints from the original FANUC plan.\nRGB from the matching Isaac Sim run.`;
+}
+
 async function analyzeStage(run, plans, targetAngle) {
   const signal = run.signal;
   output.hidden = false;
   setProgress(0);
+  if (workbench?.platform === "fanuc") return analyzeFanucStage(signal);
   if (workbench) return analyzeWorkbenchStage(run);
   if (stage.close) {
     showStatement("grasp_action", "self.env.get_gripper_close_action()");
@@ -646,19 +669,15 @@ export function prepareSolver(platform, signal) {
   });
 }
 
-async function runStages(singleStage) {
+async function runStages() {
   if (!stages.length || !sources) return;
   const run = new AbortController();
   activeRun = run;
   prepareSolver(workbench?.platform ?? "omni", run.signal);
   load3D();
-  if (!singleStage || nextStage === stages.length) {
-    results.clear();
-    nextStage = 0;
-    plans = {};
-  }
-  updateStageControls();
-  const end = singleStage ? nextStage + 1 : stages.length;
+  results.clear();
+  updateStageCompletion();
+  const plans = {};
   const target = Number(targetInput.value);
   runButton.textContent = "Stop";
   runBar.setAttribute("data-running", "");
@@ -672,9 +691,9 @@ async function runStages(singleStage) {
   targetInput.disabled = true;
   preloadExecutionVideo(workbench?.video ?? "fridge/motion.mp4", run.signal);
   setPlaybackActive(true);
-  if (!singleStage) runBar.scrollIntoView({ block: "start" });
+  runBar.scrollIntoView({ block: "start" });
   try {
-    for (let index = nextStage; index < end; index++) {
+    for (let index = 0; index < stages.length; index++) {
       const phase = stages[index];
       const before = index ? results.get(stages[index - 1]).after : startPose();
       presentStage(index, index === 0);
@@ -686,26 +705,20 @@ async function runStages(singleStage) {
       status.value = `Stage ${index + 1} of ${stages.length} complete.\n${status.value}`;
       results.set(phase, { source: shownSource, line: lineIndex, plan: resolvedPlan,
         before, after: world, model: lastModel, status: status.value });
-      nextStage = index + 1;
       runActivity.textContent = "Stage complete.";
-      updateStageControls();
+      updateStageCompletion();
       // Yield once so the completed stage is painted before advancing.
       await new Promise(requestAnimationFrame);
       run.signal.throwIfAborted();
     }
-    if (nextStage === stages.length) {
-      const completed = `Completed ${stages.length} stages.`;
-      runStage.textContent = completed;
-      reportActivity(`${completed}\n${status.value}`, "");
-    } else {
-      runStage.textContent = `Stage ${nextStage} of ${stages.length} complete.`;
-      runActivity.textContent = "";
-    }
+    const completed = `Completed ${stages.length} stages.`;
+    runStage.textContent = completed;
+    reportActivity(`${completed}\n${status.value}`, "");
   } catch (error) {
     if (!run.signal.aborted) {
       console.error("Workbench run stopped", error);
       status.dataset.error = "";
-      runStage.textContent = `Stage ${nextStage + 1} of ${stages.length}`;
+      runStage.textContent = `Stage ${stages.indexOf(stage) + 1} of ${stages.length}`;
       reportActivity(`Run stopped · ${String(error.message).trim().split("\n").at(-1)}`);
     }
   } finally {
@@ -715,9 +728,8 @@ async function runStages(singleStage) {
 
 runButton.addEventListener("click", () => {
   if (activeRun) stopRun();
-  else void runStages(Boolean(workbench?.stepByDefault));
+  else void runStages();
 });
-stepButton.addEventListener("click", () => { if (!activeRun) void runStages(!workbench?.stepByDefault); });
 
 $("fridge-view-reset").addEventListener("click", () => optimizerView?.reset());
 trialInput.addEventListener("input", () => {

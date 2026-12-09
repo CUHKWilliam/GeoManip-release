@@ -195,6 +195,7 @@ function workbenchGeometry(scene, fixture) {
   const moving = new THREE.Group();
   const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: .7 });
   scene.add(root);
+  if (fixture.trajectoryOnly) return { root, moving, pivot: fixture.pivot, sensor: true, trajectoryOnly: true };
   if (fixture.cloud) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(fixture.cloud.flat(), 3));
@@ -331,7 +332,8 @@ export function createOptimizerView(viewport) {
     // Show the blade face from the knife side of the gripper.
     const orbitOffset = fixtureId === "carrot" ? new THREE.Vector3(-1.08, -.78, 1.42) :
       viewPosition.clone().sub(viewTarget);
-    if (workbench && !workbench.sensor) orbitOffset.multiplyScalar(.72);
+    if (workbench?.trajectoryOnly) orbitOffset.multiplyScalar(.60);
+    else if (workbench && !workbench.sensor) orbitOffset.multiplyScalar(.72);
     camera.position.copy(target).add(orbitOffset);
     controls.target.copy(target);
     controls.update();

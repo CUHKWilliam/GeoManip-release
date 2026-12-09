@@ -2,14 +2,15 @@ import { expect, test } from "@playwright/test";
 
 const cases = [
   ["#omnigibson", "fridge", 4], ["#omnigibson", "pen", 4], ["#omnigibson", "typing", 4],
-  ["#omnigibson", "carrot", 4], ["#studio", "shelf-place", 3], ["#studio", "button-top", 4],
+  ["#omnigibson", "fanuc-pour", 6], ["#studio", "shelf-place", 3], ["#studio", "button-top", 4],
   ["#studio", "button-side", 4], ["#studio", "handle-press", 3],
 ];
 
 async function select(page, route, task) {
   await page.goto(route || "#omnigibson");
   await page.locator(`#omni-picker button[data-id="${task}"]`).click();
-  await expect(page.locator("#fridge-trace-play")).toHaveText(task === "carrot" ? "Run stage 1" : "Run");
+  await expect(page.locator(".omni-run-actions button")).toHaveCount(1);
+  await expect(page.locator("#fridge-trace-play")).toHaveText("Run all stages");
   await expect(page.locator("#fridge-trace-play")).toBeEnabled();
 }
 
@@ -18,8 +19,7 @@ async function watchExecution(page) {
     const video = document.getElementById("omni-execution-video");
     window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [],
       timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [], keyStates: {},
-      runStages: [], runActivities: [], penFramesBeforePlayback: [], penRewinds: [], sawSeparateSensor: false,
-      carrotCutReachedAt: null };
+      runStages: [], runActivities: [], penFramesBeforePlayback: [], penRewinds: [], sawSeparateSensor: false };
     const rgbPanel = document.getElementById("omni-rgb-viewer");
     const optimizer = document.getElementById("fridge-optimizer-view");
     const geometryState = document.getElementById("fridge-geometry-state");
@@ -68,12 +68,9 @@ async function watchExecution(page) {
       }
       if (step && !evidence.steps.includes(step)) evidence.steps.push(step);
       if (!video.hidden && !video.paused && video.readyState >= 2) {
-        const waypointProgress = document.getElementById("fridge-execution-progress");
-        if (document.querySelector('#omni-picker [data-id="carrot"][aria-pressed="true"]') &&
-            stage === "Stage 4 of 4" && waypointProgress.value === waypointProgress.max) {
-          evidence.carrotCutReachedAt ??= video.currentTime;
+        if (!["Follow solved path", "Close command", "Release command", "Isaac Sim recording"].includes(step)) {
+          evidence.unexpected.push(step);
         }
-        if (!["Follow solved path", "Close command", "Release command"].includes(step)) evidence.unexpected.push(step);
         const rgb = document.querySelector('#fridge-views [data-view="rgb"]');
         if (rgb.getAttribute("aria-pressed") !== "true") evidence.wrongOverlay.push(stage);
         evidence.geometryAtStart[stage] ??= document.getElementById("fridge-geometry-state").textContent;
@@ -94,13 +91,13 @@ for (const [route, task, stages] of cases) {
     await expect(page.locator("#omni-execution-video")).not.toHaveAttribute("controls", "");
     if (task === "fridge") await page.locator("#fridge-target-angle").selectOption("65");
     await watchExecution(page);
-    const runAllLabel = task === "carrot" ? "Run all stages" : "Run";
+    const runAllLabel = "Run all stages";
     await page.getByRole("button", { name: runAllLabel, exact: true }).click();
     await expect(page.locator("#fridge-trace-status")).toContainText(`Completed ${stages} stages.`, { timeout: 57_000 });
     await expect(page.locator("#omni-stage-time")).toHaveText(`Stage ${stages} of ${stages}`);
     await expect(page.getByRole("button", { name: runAllLabel, exact: true })).toBeEnabled();
     const evidence = await page.evaluate(() => window.workbenchEvidence);
-    expect(evidence.proposals).toBe(true);
+    expect(evidence.proposals).toBe(task !== "fanuc-pour");
     expect(evidence.steps).toContain("Live path solve");
     expect(evidence.unexpected).toEqual([]);
     expect(evidence.wrongOverlay).toEqual([]);
@@ -108,7 +105,7 @@ for (const [route, task, stages] of cases) {
     expect(evidence.stages).toEqual(stageOrder);
     expect(evidence.runStages.filter(label => label.startsWith("Running")).map(label => label.split(" · ")[1]))
       .toEqual(stageOrder);
-    expect(evidence.runActivities).toContain("Solving waypoints…");
+    expect(evidence.runActivities).toContain(task === "fanuc-pour" ? "Solving FANUC TCP waypoints…" : "Solving waypoints…");
     expect(evidence.runActivities).toContain("Executing the solved path…");
     await expect(page.locator("#omni-run-stage")).toHaveText(`Completed ${stages} stages.`);
     await expect(page.locator("#omni-run-elapsed")).toBeHidden();
@@ -130,15 +127,14 @@ for (const [route, task, stages] of cases) {
       expect(evidence.keyStates["Stage 4 of 4"]).not.toContain(pressH);
       await expect(page.locator("#fridge-geometry-state")).toHaveText(pressI);
     }
-    if (task === "carrot") {
-      expect(evidence.steps).toContain("Close command");
-      expect(evidence.geometryAtStart["Stage 2 of 4"]).toContain("Blade tilt from vertical: 90.0°");
-      expect(evidence.geometryAtStart["Stage 3 of 4"]).toContain("Blade tilt from vertical: 0.0°");
-      expect(evidence.carrotCutReachedAt).toBeGreaterThanOrEqual(8.55);
-      expect(evidence.carrotCutReachedAt).toBeLessThan(8.80);
-      await expect(page.locator("#omni-frame-time")).toHaveText("11.30 s");
-      await expect(page.locator("#fridge-geometry-state")).toHaveText(
-        "Jaw motion to knife axis: 90.0° · Blade tilt from vertical: 0.0° · blade to carrot axis: 90.0°");
+    if (task === "fanuc-pour") {
+      expect(evidence.steps).toContain("Isaac Sim recording");
+      expect(evidence.timestamps["Stage 1 of 6"][0]).toBeLessThan(.10);
+      expect(evidence.timestamps["Stage 6 of 6"].at(-1)).toBeGreaterThan(15.95);
+      await expect(page.locator("#omni-frame-time")).toHaveText("16.07 s");
+      await expect(page.locator("#omni-frame-label")).toContainText("Isaac Sim recording");
+      await expect(page.locator("#fridge-trace-status")).toContainText("Reproduced 6 TCP waypoints");
+      await expect(page.locator("#omni-record-note")).toContainText("543 water particles");
     }
     if (task === "pen") {
       expect(evidence.sawSeparateSensor).toBe(true);
@@ -160,38 +156,10 @@ for (const [route, task, stages] of cases) {
   });
 }
 
-for (const task of ["fridge", "pen", "carrot"]) {
-  test(`${task} waits for each stage and resumes the solved state`, async ({ page }) => {
-    await select(page, "#omnigibson", task);
-    for (let number = 1; number <= 4; number++) {
-      await page.getByRole("button", { name: `Run stage ${number}`, exact: true }).click();
-      const readyLabel = task === "carrot" ? "Run all stages" : "Run";
-      await expect(page.getByRole("button", { name: readyLabel, exact: true })).toBeEnabled({ timeout: 35_000 });
-      await expect(page.locator("#omni-stage-time")).toHaveText(`Stage ${number} of 4`);
-      await expect(page.locator("#omni-stages [data-complete]")).toHaveCount(number);
-      await expect(page.locator("#fridge-trace-status")).toContainText(`Stage ${number} of 4 complete.`);
-      if (task === "pen" && number === 2) {
-        await expect(page.locator("#fridge-geometry-state")).toHaveText(
-          "Pen tilt from vertical: 0.0° · jaw motion to pen axis: 90.0°");
-      }
-      if (task === "carrot") {
-        const orientation = page.locator("#fridge-geometry-state");
-        await expect(orientation).toContainText("Jaw motion to knife axis: 90.0°");
-        if (number >= 2) await expect(orientation).toContainText("Blade tilt from vertical: 0.0°");
-        await expect(page.locator("#omni-frame-time")).toHaveText(["3.60 s", "4.70 s", "6.10 s", "11.30 s"][number - 1]);
-        expect(await page.locator("#omni-execution-video").evaluate(video => video.paused)).toBe(true);
-      }
-      if (number < 4) await expect(page.getByRole("button", { name: `Run stage ${number + 1}` })).toBeEnabled();
-    }
-    await expect(page.locator("#fridge-trace-status")).toContainText("Completed 4 stages.");
-    if (task === "fridge") await expect(page.locator("#fridge-trace-status")).toContainText("Final door pose · 60°");
-  });
-}
-
 test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
   let release3D;
   const waitFor3D = new Promise(resolve => { release3D = resolve; });
-  await page.route("**/views/trajectory-view.js?v=12", async route => {
+  await page.route("**/views/trajectory-view.js?v=13", async route => {
     await waitFor3D;
     await route.continue();
   });
@@ -203,7 +171,7 @@ test("pen stage inspection keeps RGB at the last executed boundary", async ({ pa
   await expect(still).toHaveAttribute("src", /pen\/motion-0\.webp$/);
   await expect(clip).toBeHidden();
 
-  await page.getByRole("button", { name: "Run stage 1", exact: true }).click();
+  await page.getByRole("button", { name: "Run all stages", exact: true }).click();
   try {
     await expect(page.locator("#fridge-trace-steps [aria-current]")).toHaveText("Follow solved path", { timeout: 25_000 });
     await expect(page.locator("#omni-run-stage")).toHaveText("Running · Stage 1 of 4 · Locate and grasp the pen");
@@ -217,11 +185,7 @@ test("pen stage inspection keeps RGB at the last executed boundary", async ({ pa
   } finally {
     release3D();
   }
-  await expect(page.getByRole("button", { name: "Run stage 2", exact: true })).toBeEnabled({ timeout: 35_000 });
-  await expect(clip).toBeVisible();
-  await expect.poll(() => clip.evaluate(video => video.paused)).toBe(true);
-  await expect(page.locator("#omni-frame-time")).toHaveText("2.45 s");
-
+  await expect(page.locator("#omni-stage-time")).toHaveText("Stage 2 of 4", { timeout: 35_000 });
   await stageButtons.nth(3).click();
   await expect(still).toHaveAttribute("src", /pen\/motion-3\.webp$/);
   await expect(clip).toBeHidden();
@@ -238,16 +202,16 @@ test("task switching clears a pending run and restores the fridge candidate pick
   await expect(page.locator("#omni-task")).toHaveText("Locate and grasp the pen");
   await candidates.click();
   await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(18);
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Run all stages", exact: true }).click();
   await expect(page.locator("#fridge-run-proposals")).toBeVisible();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.locator("#omni-run-stage")).toHaveText("Stopped · Stage 1 of 4");
   await expect(page.locator("#omni-run-elapsed")).toBeHidden();
-  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await page.getByRole("button", { name: "Run all stages", exact: true }).click();
   await expect(page.locator("#fridge-run-proposals")).toBeVisible();
   await page.locator('#omni-picker button[data-id="fridge"]').click();
   await expect(page.locator("#omni-run-readout")).toBeHidden();
-  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Run all stages", exact: true })).toBeEnabled();
   await candidates.click();
   await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(9);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
