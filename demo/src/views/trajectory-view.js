@@ -300,7 +300,7 @@ export function createOptimizerView(viewport) {
   hand.scale.setScalar(.025);
   hand.visible = false;
   scene.add(hand);
-  return { reset, show: ({ trial, solution, cursor, pose, closing, angle, candidateAngle, followHinge, focus, fixture, orientationGuide }) => {
+  return { reset, show: ({ trial, solution, cursor, pose, closing, penPlacement, angle, candidateAngle, followHinge, focus, fixture, orientationGuide }) => {
     const nextFixture = fixture?.id ?? "fridge";
     if (nextFixture !== fixtureId) {
       fixtureId = nextFixture;
@@ -367,7 +367,10 @@ export function createOptimizerView(viewport) {
     hand.visible = Boolean(pose && workbench?.sensor);
     if (hand.visible) hand.position.copy(gripper.pose.position);
     if (workbench?.rest) {
-      if (closing > .5) {
+      if (penPlacement) {
+        workbench.moving.position.fromArray(penPlacement);
+        workbench.moving.quaternion.fromArray(penPlacement, 3);
+      } else if (closing > .5) {
         workbench.moving.position.copy(gripper.pose.position);
         workbench.moving.quaternion.copy(orientationFrom);
       } else {
@@ -394,6 +397,8 @@ export function createOptimizerView(viewport) {
         mesh.position.z = restZ - depth;
         if (depth >= .0001) geometryLabel += ` · ${label} pressed ${(depth * 1000).toFixed(1)} mm`;
       }
+    } else if (penPlacement) {
+      geometryLabel = closing > 0 ? "Opening gripper · pen in cup" : "Gripper open · pen in cup";
     } else if (penGrip && (orientationGuide || closing > .5)) {
       const penDirection = positionTo.fromArray(fixture.directions["pen axis"])
         .applyQuaternion(workbench.moving.quaternion);

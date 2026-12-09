@@ -2,7 +2,7 @@ import { createPythonClient } from "../compute/python-client.js?v=6";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecutionVideo, graspCostInput,
   hingeSegmentationInput, preloadExecutionVideo, rankProposals, revealFridgeMask, revealWorkbenchMask,
-  restoreExecutionRGB, setPlaybackActive, showExecutedBoundary, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=6";
+  restoreExecutionRGB, setPlaybackActive, showExecutedBoundary, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const evaluate = createPythonClient();
@@ -161,7 +161,7 @@ function paint(model = {}) {
 function load3D() {
   if (optimizerModule) return optimizerModule;
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule = import("../views/trajectory-view.js?v=7").then(({ createOptimizerView }) => {
+  optimizerModule = import("../views/trajectory-view.js?v=10").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);
@@ -213,7 +213,7 @@ function setStage(phase, startWorld = startPose()) {
   resolvedPlan = undefined;
   const labels = phase?.close ? ["Pre-grasp pose", "Close command"] : phase?.hold ? ["Open pose"] :
     ["Part geometry", "Geometric cost", "Live path solve", "Follow solved path"];
-  if (phase?.gripAt !== undefined) labels.push("Close command");
+  if (phase?.gripAt !== undefined) labels.push(phase.action === "release" ? "Release command" : "Close command");
   progress.replaceChildren(...labels.map((name) => {
     const step = document.createElement("li");
     step.textContent = name;
@@ -372,7 +372,8 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
     reportActivity("Preparing synchronized RGB…");
     // Report the first waypoint again when the clip is ready to play.
     previousWaypoint = 0;
-    await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, duration || 450, signal, showMotion);
+    await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, duration || 450, signal, showMotion,
+      workbench?.maxPlaybackRate);
   } else if (duration) await animateMotion(duration, signal, showMotion);
   world = { ...world, pose: poses.at(-1).slice(0, 7), angle, closing };
   paint({ solution: plan });
@@ -419,16 +420,22 @@ async function inspectWorkbenchParts(run) {
 async function actuateGripper(closing, signal, plan) {
   const start = world.closing;
   const duration = 320;
-  const model = plan ? { solution: plan, cursor: 1 } : {};
+  const placement = !closing && workbench.fixture.id === "pen" ? { penPlacement: world.pose } : {};
+  const model = plan ? { solution: plan, cursor: 1, ...placement } : placement;
+  const lastTime = stage.motion.at(-1).time;
+  const motionDuration = stage.gripDuration ? duration * stage.gripDuration / (lastTime - stage.gripAt) : duration;
   reportActivity(closing ? "Closing the gripper…" : "Opening the gripper…");
-  const draw = (elapsed) => paint({ ...model, closing: start + (closing - start) * elapsed / duration });
+  const draw = (elapsed) => {
+    const fraction = Math.min(1, elapsed / motionDuration);
+    paint({ ...model, closing: start + (closing - start) * fraction });
+  };
   if (stage.gripAt !== undefined) {
     setProgress(4);
-    await followExecutionVideo(workbench.video, stage.gripAt, stage.motion.at(-1).time, duration, signal, draw);
+    await followExecutionVideo(workbench.video, stage.gripAt, lastTime, duration, signal, draw, workbench.maxPlaybackRate);
   } else {
     await animateMotion(duration, signal, draw);
   }
-  world = { ...world, closing };
+  world = { ...world, closing, ...placement };
   paint(model);
 }
 

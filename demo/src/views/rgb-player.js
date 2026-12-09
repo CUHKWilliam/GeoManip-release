@@ -77,7 +77,7 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
     video.hidden = true;
   }
 
-  async function play(asset, first, last, duration, signal, draw) {
+  async function play(asset, first, last, duration, signal, draw, maxPlaybackRate = 3) {
     signal.throwIfAborted();
     const token = ++owner;
     cancelPlayback?.(new DOMException("RGB playback superseded", "AbortError"));
@@ -109,7 +109,7 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
     onStart();
     onTime(first);
     video.hidden = false;
-    video.playbackRate = Math.max(.25, Math.min(3, (end - first) * 1000 / Math.max(duration, 1)));
+    video.playbackRate = Math.max(.25, Math.min(maxPlaybackRate, (end - first) * 1000 / Math.max(duration, 1)));
     try {
       await video.play();
       signal.throwIfAborted();

@@ -66,7 +66,7 @@ async function watchExecution(page) {
       }
       if (step && !evidence.steps.includes(step)) evidence.steps.push(step);
       if (!video.hidden && !video.paused && video.readyState >= 2) {
-        if (step !== "Follow solved path" && step !== "Close command") evidence.unexpected.push(step);
+        if (!["Follow solved path", "Close command", "Release command"].includes(step)) evidence.unexpected.push(step);
         const rgb = document.querySelector('#fridge-views [data-view="rgb"]');
         if (rgb.getAttribute("aria-pressed") !== "true") evidence.wrongOverlay.push(stage);
         evidence.geometryAtStart[stage] ??= document.getElementById("fridge-geometry-state").textContent;
@@ -132,8 +132,11 @@ for (const [route, task, stages] of cases) {
       expect(evidence.penRewinds).toEqual([]);
       expect(evidence.rgbAfter3D).toBe(false);
       expect(evidence.penGripAngles).toEqual(["90.0"]);
-      await expect(page.locator("#fridge-geometry-state")).toHaveText(
-        "Pen tilt from vertical: 0.0° · jaw motion to pen axis: 90.0°");
+      expect(evidence.steps).toContain("Release command");
+      expect(evidence.timestamps["Stage 4 of 4"][0]).toBeGreaterThanOrEqual(10.08);
+      expect(evidence.timestamps["Stage 4 of 4"].at(-1)).toBeGreaterThan(12.05);
+      await expect(page.locator("#omni-frame-time")).toHaveText("12.20 s");
+      await expect(page.locator("#fridge-geometry-state")).toHaveText("Gripper open · pen in cup");
       await expect(page.locator("#fridge-constraints")).toContainText("Pen axis ⟂ cup-opening plane");
       await expect(page.getByText("Cup-opening normal", { exact: true })).toBeVisible();
       await page.locator("#omni-stage-source summary").click();
@@ -166,7 +169,7 @@ for (const task of ["fridge", "pen"]) {
 test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
   let release3D;
   const waitFor3D = new Promise(resolve => { release3D = resolve; });
-  await page.route("**/views/trajectory-view.js?v=7", async route => {
+  await page.route("**/views/trajectory-view.js?v=10", async route => {
     await waitFor3D;
     await route.continue();
   });

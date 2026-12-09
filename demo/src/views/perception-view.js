@@ -1,4 +1,4 @@
-import { createRgbPlayer } from "./rgb-player.js?v=6";
+import { createRgbPlayer } from "./rgb-player.js?v=7";
 import { repository } from "../app/task-catalog.js?v=2";
 import { line, showPython } from "./code-view.js";
 

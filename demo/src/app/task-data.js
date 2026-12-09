@@ -12,7 +12,7 @@ export function loadWorkbench(task, platform) {
       if (platform === "meta") return read(`${task.id}/task.json`);
       const [vision, costs] = await Promise.all([read(`${task.id}/vision.json`), read(`${task.id}/costs.json`)]);
       const stages = task.phases.map((phase, index) => ({ ...phase, motion: vision.motion[index],
-        programs: costs.costs[index], action: index === 0 ? (task.id === "typing" ? "close" : "grasp") : undefined }));
+        programs: costs.costs[index], action: phase.action ?? (index === 0 ? (task.id === "typing" ? "close" : "grasp") : undefined) }));
       return { platform, perception: vision.perception, fixture: costs.fixture, stages };
     })().catch((error) => {
       dataCache.delete(task.id);
@@ -52,5 +52,6 @@ export function prepareWorkbench(task, data, repository, sources) {
         "parser", meta ? "mw_register" : "segment", "path_solver", meta ? "mw_interpolation" : "queue"] };
   });
   return { platform: data.platform, fixture: data.fixture, perception, stages,
-    video: meta ? `${task.id}.mp4` : `workbench/${task.id}/motion.mp4` };
+    video: meta ? `${task.id}.mp4` : `workbench/${task.id}/motion.mp4`,
+    maxPlaybackRate: task.id === "pen" ? 1 : undefined };
 }
