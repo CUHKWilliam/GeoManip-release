@@ -83,6 +83,13 @@ class WorkbenchTest(unittest.TestCase):
                             np.testing.assert_allclose(grasp.apply(fixture["directions"]["blade axis"]), [1, 0, 0], atol=.01)
                             np.testing.assert_allclose(grasp.apply(fixture["directions"]["blade normal"]),
                                                        fixture["fixed"]["table normal"], atol=.01)
+                        if name == "carrot" and number == 2 and program is stage[0]:
+                            poses = np.asarray(plan["solution"])
+                            xy = np.broadcast_to(fixture["fixed"]["knife handle"][:2], poses[:, :2].shape)
+                            np.testing.assert_allclose(poses[:, :2], xy, atol=.001)
+                            normal = Rotation.from_quat(poses[:, 3:7]).apply(fixture["directions"]["blade normal"])
+                            np.testing.assert_allclose(normal, np.broadcast_to([0, 0, 1], normal.shape), atol=.01)
+                            continue
                         if number >= 2:
                             poses = np.asarray(plan["solution"])
                             # The lift may rotate the tool. Subsequent trajectories keep its orientation.

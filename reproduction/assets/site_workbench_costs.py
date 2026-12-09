@@ -30,7 +30,7 @@ FIXTURES = {
     },
     "carrot": {
         "start": [.18, .16, .55, 0, 0, 0, 1],
-        "fixed": {"knife handle": [.39, .12, .30], "lift target": [.43, .21, .51],
+        "fixed": {"knife handle": [.39, .12, .30], "lift target": [.39, .12, .46],
                   "carrot axis": [1, 0, 0], "table normal": [0, 0, 1], "cut point": [.37, .31, .321]},
         "knife handle width": .022,
         # In the grasp frame, the flat blade lies in XZ and the edge points along +Z.
@@ -65,7 +65,8 @@ COSTS = {
     ],
     "carrot": [
         [("Approach across the knife handle", "gripper center", "knife handle", 0, KNIFE_GRASP_GUIDE, DOWN)],
-        [("Lift the blade and orient it across the carrot", "gripper center", "lift target", 0, KNIFE_GUIDE, KNIFE_ACROSS)],
+        [("Lift the knife straight up at the grasp orientation", "gripper center", "lift target", 0, KNIFE_GRASP_GUIDE, DOWN),
+         ("Turn the raised blade upright while lifting to clearance", "gripper center", "lift target", .05, KNIFE_GUIDE, KNIFE_ACROSS)],
         [("Center the upright blade over the carrot", "cutting edge", "cut point", .09, KNIFE_GUIDE, KNIFE_ACROSS)],
         [("Keep the cutting edge down at the cut point", "cutting edge", "cut point", 0, KNIFE_GUIDE, KNIFE_ACROSS)],
     ],

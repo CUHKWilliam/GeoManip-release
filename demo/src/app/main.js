@@ -1,8 +1,8 @@
-import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=6";
+import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=7";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=7";
-import { configureRun, prepareSolver } from "./run-controller.js?v=12";
-import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=3";
+import { configureRun, prepareSolver } from "./run-controller.js?v=13";
+import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 const selector = $("omni-source-select");

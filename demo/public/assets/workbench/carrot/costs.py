@@ -11,9 +11,18 @@ def stage_1_subgoal_constraint1():
 
 
 def stage_2_subgoal_constraint1():
-    """Lift the blade and orient it across the carrot."""
+    """Lift the knife straight up at the grasp orientation."""
     part = get_point_cloud("gripper center")
     target = get_point_cloud("lift target")
+    position_cost = 100 * np.linalg.norm(part - target) ** 2
+    orientation_cost = np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2 + np.linalg.norm(get_point_cloud("blade axis") - [1, 0, 0]) ** 2
+    return position_cost + orientation_cost
+
+
+def stage_2_subgoal_constraint2():
+    """Turn the raised blade upright while lifting to clearance."""
+    part = get_point_cloud("gripper center")
+    target = get_point_cloud("lift target") + [0, 0, 0.05]
     position_cost = 100 * np.linalg.norm(part - target) ** 2
     orientation_cost = np.dot(get_point_cloud("blade axis"), get_point_cloud("carrot axis")) ** 2 + np.linalg.norm(get_point_cloud("blade cutting direction") + get_point_cloud("table normal")) ** 2
     return position_cost + orientation_cost

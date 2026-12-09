@@ -51,7 +51,9 @@ export function prepareWorkbench(task, data, repository, sources) {
       code: [...programs.map(({ key }) => key), ...(pathProgram ? [pathProgram.key] : []),
         "parser", meta ? "mw_register" : "segment", "path_solver", meta ? "mw_interpolation" : "queue"] };
   });
+  const referenceTiming = ["pen", "carrot"].includes(task.id);
   return { platform: data.platform, fixture: data.fixture, perception, stages,
     video: meta ? `${task.id}.mp4` : `workbench/${task.id}/motion.mp4`,
-    maxPlaybackRate: task.id === "pen" ? 1 : undefined };
+    stepByDefault: task.id === "carrot",
+    keepExecutionFrame: referenceTiming, maxPlaybackRate: referenceTiming ? 1 : undefined };
 }

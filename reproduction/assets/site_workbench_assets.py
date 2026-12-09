@@ -34,7 +34,7 @@ OMNI_PARTS = {
 OMNI_STAGES = {
     "pen": [0, 2.45, 6.10, 10.10, 12.20],
     "typing": [0, 2.55, 4.45, 5.35, 5.85],
-    "carrot": [0, 3.80, 5.70, 6.80, 7.30],
+    "carrot": [0, 3.60, 4.70, 6.10, 11.30],
 }
 META_STAGES = {
     "shelf-place": ["Grasp the blue cube", "Align the cube above the shelf", "Release the cube"],

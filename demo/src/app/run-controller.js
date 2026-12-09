@@ -51,10 +51,13 @@ let nextStage = 0;
 let plans = {};
 
 function updateStageControls() {
-  const canStep = stages.length && (!workbench || ["pen", "carrot"].includes(workbench.fixture.id));
+  const stepByDefault = workbench?.stepByDefault;
+  const canStep = stages.length && (!workbench || stepByDefault || workbench.fixture.id === "pen");
+  const stageLabel = `Run stage ${nextStage < stages.length ? nextStage + 1 : 1}`;
   stepButton.hidden = !canStep;
   stepButton.disabled = Boolean(activeRun);
-  stepButton.textContent = `Run stage ${nextStage < stages.length ? nextStage + 1 : 1}`;
+  if (!activeRun) runButton.textContent = stepByDefault ? stageLabel : "Run";
+  stepButton.textContent = stepByDefault ? "Run all stages" : stageLabel;
   for (const [index, button] of [...stageStrip.children].entries()) {
     button.toggleAttribute("data-complete", results.has(stages[index]));
   }
@@ -233,7 +236,6 @@ function finishRun(run) {
   activeRun = undefined;
   clearInterval(elapsedTimer);
   runBar.removeAttribute("data-running");
-  runButton.textContent = "Run";
   targetInput.disabled = false;
   updateStageControls();
 }
@@ -372,7 +374,11 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
     reportActivity("Preparing synchronized RGB…");
     // Report the first waypoint again when the clip is ready to play.
     previousWaypoint = 0;
-    await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, duration || 450, signal, showMotion,
+    // Some recordings hold the endpoint after the arm has stopped.
+    const activeSpan = (stage.pathEndAt ?? motion[1]) - motion[0];
+    const scale = (motion[1] - motion[0]) / activeSpan;
+    const draw = scale === 1 ? showMotion : (elapsed) => showMotion(Math.min(duration, elapsed * scale));
+    await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, duration || 450, signal, draw,
       workbench?.maxPlaybackRate);
   } else if (duration) await animateMotion(duration, signal, showMotion);
   world = { ...world, pose: poses.at(-1).slice(0, 7), angle, closing };
@@ -502,7 +508,7 @@ async function analyzeWorkbenchStage(run) {
     await actuateGripper(closing, signal, plan);
   }
   reportActivity("Updating the final RGB frame…");
-  await showExecutedBoundary(stage.motion.at(-1), signal, workbench.fixture.id === "pen");
+  await showExecutedBoundary(stage.motion.at(-1), signal, workbench.keepExecutionFrame);
   signal.throwIfAborted();
   setProgress(progress.children.length);
   showPathReview(plan);
@@ -709,9 +715,9 @@ async function runStages(singleStage) {
 
 runButton.addEventListener("click", () => {
   if (activeRun) stopRun();
-  else void runStages(false);
+  else void runStages(Boolean(workbench?.stepByDefault));
 });
-stepButton.addEventListener("click", () => { if (!activeRun) void runStages(true); });
+stepButton.addEventListener("click", () => { if (!activeRun) void runStages(!workbench?.stepByDefault); });
 
 $("fridge-view-reset").addEventListener("click", () => optimizerView?.reset());
 trialInput.addEventListener("input", () => {
