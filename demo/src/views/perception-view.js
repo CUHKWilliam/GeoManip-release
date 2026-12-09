@@ -1,4 +1,4 @@
-import { createRgbPlayer } from "./rgb-player.js";
+import { createRgbPlayer } from "./rgb-player.js?v=5";
 import { repository } from "../app/task-catalog.js?v=2";
 import { line, showPython } from "./code-view.js";
 
@@ -22,6 +22,7 @@ const layers = new Map();
 let keyframes;
 let stageKey;
 let reference;
+let executionTime;
 let title;
 let view = "rgb";
 let focus;
@@ -128,7 +129,7 @@ function showDescription(label, description, linkText, path) {
   }
 }
 
-export function showStagePerception(key, stageReference, stageTitle, preserveMotion = false, vision) {
+export function showStagePerception(key, stageReference, stageTitle, vision) {
   if (workbenchVision !== vision) candidateData = undefined;
   workbenchVision = vision;
   stageKey = key;
@@ -141,7 +142,8 @@ export function showStagePerception(key, stageReference, stageTitle, preserveMot
   for (const mode of ["crop", "hinge"]) controls.querySelector(`[data-view="${mode}"]`).hidden = Boolean(vision);
   controls.querySelector('[data-view="candidates"]').textContent = vision?.platform === "meta" ? "SAM + instances" : "SAM + prompt";
   $("fridge-candidate-label").textContent = "Mask candidate";
-  if (!preserveMotion || executionVideo.hidden) render();
+  executionTime = undefined;
+  render();
 }
 
 export function setPlaybackActive(active) {
@@ -169,6 +171,7 @@ const rgbPlayer = createRgbPlayer(executionVideo, {
     showDescription("Recorded reference RGB", "Synchronized with the live 3D execution.");
   },
   onTime(time) {
+    executionTime = time;
     const caption = `${time.toFixed(2)} s`;
     if ($("omni-frame-time").textContent !== caption) $("omni-frame-time").textContent = caption;
   },
@@ -179,6 +182,35 @@ const rgbPlayer = createRgbPlayer(executionVideo, {
 
 export const preloadExecutionVideo = rgbPlayer.preload;
 export const followExecutionVideo = rgbPlayer.play;
+
+export function restoreExecutionRGB() {
+  view = "rgb";
+  if (executionTime === undefined) {
+    render();
+    return;
+  }
+  ++revision;
+  showOverlayMode(true);
+  executionVideo.hidden = false;
+  $("omni-frame-time").textContent = `${executionTime.toFixed(2)} s`;
+  showDescription("Recorded reference RGB · paused", "");
+}
+
+export async function showExecutedBoundary(frame, signal) {
+  if (!frame) return;
+  const request = ++revision;
+  reference = frame;
+  showReference(frame.asset, frame.time, "Recorded RGB at the completed stage");
+  try {
+    await rgb.decode();
+  } catch {
+    return;
+  }
+  if (signal?.aborted || request !== revision) return;
+  executionTime = undefined;
+  showOverlayMode();
+  showDescription("Recorded reference RGB · stage complete", "");
+}
 
 export function focusFridgeParts(part, layer = part === "hinge" ? "hinge" : "masks") {
   if (!stageKey || (view === layer && focus === part)) return;

@@ -83,7 +83,11 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
     cancelPlayback?.(new DOMException("RGB playback superseded", "AbortError"));
     await preload(asset, signal);
     if (video.readyState < 1) await waitForMedia(video, "loadedmetadata", signal);
+    signal.throwIfAborted();
+    if (token !== owner) throw new DOMException("RGB view changed", "AbortError");
+    video.pause();
     if (video.seeking || Math.abs(video.currentTime - first) > MAX_START_DRIFT_SECONDS) {
+      video.hidden = true;
       const seeking = waitForMedia(video, "seeked", signal);
       video.currentTime = first;
       await seeking;
@@ -93,8 +97,12 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
     if (Math.abs(video.currentTime - first) > MAX_START_DRIFT_SECONDS) {
       throw new Error("The RGB clip could not seek to the execution interval.");
     }
+    if (video.readyState < 2) await waitForMedia(video, "canplay", signal);
+    signal.throwIfAborted();
+    if (token !== owner) throw new DOMException("RGB view changed", "AbortError");
     const end = Math.min(last, video.duration);
     mediaProgress(first, first, end);
+    draw(0);
     onStart();
     onTime(first);
     video.hidden = false;
@@ -127,7 +135,10 @@ export function createRgbPlayer(video, { onStart, onTime, onFinish }) {
             const progress = video.ended ? 1 : mediaProgress(time, first, end);
             draw(progress * duration);
             onTime(time);
-            if (progress === 1) finish();
+            if (progress === 1) {
+              video.pause();
+              finish();
+            }
             else if (now - lastAdvance > MEDIA_TIMEOUT_MS) finish(new Error("RGB playback stalled during execution."));
             else frame = requestAnimationFrame(tick);
           } catch (error) {

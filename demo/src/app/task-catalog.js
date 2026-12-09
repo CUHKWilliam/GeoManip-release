@@ -23,7 +23,7 @@ export const omniTasks = [
     id: "pen", title: "Insert the pen",
     cache: "vlm_query/pen-4", scene: "configs/og_scene_file_pen.json",
     phases: [
-      { at: 0, title: "Locate and grasp the pen", parts: ["Pen body", "Cup opening", "Gripper fingers"],
+      { at: 0, title: "Locate and grasp the pen", gripAt: .85, parts: ["Pen body", "Cup opening", "Gripper fingers"],
         note: "Approach the horizontal pen and close the gripper. The released pipeline grounds object parts and selects a grasp candidate.",
         code: ["grasp_action", "grasp", "segment", "parser"] },
       { at: 2.45, title: "Lift and turn upright", parts: ["Pen axis", "Gripper", "Cup opening"],

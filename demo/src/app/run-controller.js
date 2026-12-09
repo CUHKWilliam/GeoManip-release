@@ -2,7 +2,7 @@ import { createPythonClient } from "../compute/python-client.js?v=2";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecutionVideo, graspCostInput,
   hingeSegmentationInput, preloadExecutionVideo, rankProposals, revealFridgeMask, revealWorkbenchMask,
-  setPlaybackActive, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=2";
+  restoreExecutionRGB, setPlaybackActive, showExecutedBoundary, showFridgeExecutionFrame, showWorkbenchSensor } from "../views/perception-view.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 const evaluate = createPythonClient();
@@ -148,14 +148,16 @@ function paint(model = {}) {
 }
 
 function load3D() {
+  if (optimizerModule) return optimizerModule;
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule ??= import("../views/trajectory-view.js?v=3").then(({ createOptimizerView }) => {
+  optimizerModule = import("../views/trajectory-view.js?v=3").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);
   }).catch(() => {
     $("fridge-3d-message").textContent = "3D view unavailable. Enable WebGL to inspect the path.";
   });
+  return optimizerModule;
 }
 
 if (defer3D) $("fridge-3d-message").textContent = "3D loads when you run the demo.";
@@ -199,6 +201,7 @@ function setStage(phase, startWorld = startPose()) {
   resolvedPlan = undefined;
   const labels = phase?.close ? ["Pre-grasp pose", "Close command"] : phase?.hold ? ["Open pose"] :
     ["Part geometry", "Geometric cost", "Live path solve", "Follow solved path"];
+  if (phase?.gripAt !== undefined) labels.push("Close command");
   progress.replaceChildren(...labels.map((name) => {
     const step = document.createElement("li");
     step.textContent = name;
@@ -247,8 +250,12 @@ export function configureRun(phases, index, availableSources, urls, updateStage,
   openingFrames = frames;
   workbench = taskWorkbench;
   updateStageControls();
-  setStage(phases[index]);
-  const saved = results.get(stage);
+  const phase = phases[index];
+  const saved = results.get(phase);
+  const latest = phases[nextStage - 1];
+  const completed = saved ? phase : latest;
+  setStage(phase, (saved ?? results.get(latest))?.after);
+  if (completed?.motion) void showExecutedBoundary(completed.motion.at(-1));
   if (!saved) return;
   output.hidden = false;
   showLine(saved.source, saved.line);
@@ -302,6 +309,8 @@ function animateMotion(duration, signal, draw) {
 }
 
 async function followPath(plan, signal, opensDoor, angle, closing = world.closing) {
+  await load3D();
+  signal.throwIfAborted();
   const poses = plan.solution;
   const times = [0];
   // The released process_path supplies poses without timestamps. Pace the
@@ -340,7 +349,7 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
       closing: cursor > .8 ? closing : world.closing });
   }
   showMotion(0);
-  const motion = workbench ? [stage.motion[0].time, stage.motion.at(-1).time] : stage.interval;
+  const motion = workbench ? [stage.motion[0].time, stage.gripAt ?? stage.motion.at(-1).time] : stage.interval;
   if (motion && motion[1] > motion[0]) {
     await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, duration || 450, signal, showMotion);
   } else if (duration) await animateMotion(duration, signal, showMotion);
@@ -389,17 +398,24 @@ async function actuateGripper(closing, signal, plan) {
   const duration = 320;
   const model = plan ? { solution: plan, cursor: 1 } : {};
   status.value = closing ? "Closing the gripper…" : "Opening the gripper…";
-  await animateMotion(duration, signal, (elapsed) => paint({
-    ...model,
-    closing: start + (closing - start) * elapsed / duration,
-  }));
+  const draw = (elapsed) => paint({ ...model, closing: start + (closing - start) * elapsed / duration });
+  if (stage.gripAt !== undefined) {
+    setProgress(4);
+    await followExecutionVideo(workbench.video, stage.gripAt, stage.motion.at(-1).time, duration, signal, draw);
+  } else {
+    await animateMotion(duration, signal, draw);
+  }
   world = { ...world, closing };
   paint(model);
 }
 
 async function analyzeWorkbenchStage(run) {
   const { signal } = run;
-  if (stageNumber() === 1) await inspectWorkbenchParts(run);
+  if (stageNumber() === 1) {
+    await inspectWorkbenchParts(run);
+    signal.throwIfAborted();
+    restoreExecutionRGB();
+  }
   const reconstructed = workbench.platform === "omni";
   if (stage.action === "close") await actuateGripper(1, signal);
   let start = world.pose;
@@ -453,7 +469,9 @@ async function analyzeWorkbenchStage(run) {
   if (reconstructed && world.closing !== closing) {
     await actuateGripper(closing, signal, plan);
   }
-  setProgress(4);
+  await showExecutedBoundary(stage.motion.at(-1), signal);
+  signal.throwIfAborted();
+  setProgress(progress.children.length);
   showPathReview(plan);
   status.value = `Solved live · ${plan.totalEvaluations} path evaluations · subgoal cost ${result.value.toFixed(4)}` +
     `\nReached all ${plan.solution.length} waypoints with synchronized RGB.`;
@@ -466,7 +484,8 @@ async function analyzeStage(run, plans, targetAngle) {
   if (workbench) return analyzeWorkbenchStage(run);
   if (stage.close) {
     showStatement("grasp_action", "self.env.get_gripper_close_action()");
-    focusFridgeParts("handle");
+    await load3D();
+    signal.throwIfAborted();
     status.value = "Closing the fingers across the handle at the reached pose…";
     setProgress(1);
     await followExecutionVideo("fridge/motion.mp4", ...stage.interval, 460, signal,
@@ -525,6 +544,7 @@ async function analyzeStage(run, plans, targetAngle) {
     if (activeRun === run) setSegmentation(false);
   }
 
+  restoreExecutionRGB();
   setProgress(1);
   status.value = "Evaluating the geometric costs in Python…";
   const angles = Array.from(new Set([0, 15, 30, 45, 60, 75, 90, targetAngle])).sort((a, b) => a - b);
@@ -609,7 +629,7 @@ async function runStages(singleStage) {
     for (let index = nextStage; index < end; index++) {
       const phase = stages[index];
       const before = index ? results.get(stages[index - 1]).after : startPose();
-      presentStage(index, true);
+      presentStage(index, index === 0);
       setStage(phase, before);
       await analyzeStage(run, plans, target);
       run.signal.throwIfAborted();

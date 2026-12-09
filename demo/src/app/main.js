@@ -1,7 +1,7 @@
-import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=2";
+import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=5";
 import { bindStageCode, showPython } from "../views/code-view.js";
-import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=2";
-import { configureRun, prepareSolver } from "./run-controller.js?v=4";
+import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=5";
+import { configureRun, prepareSolver } from "./run-controller.js?v=5";
 import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=2";
 
 const $ = (id) => document.getElementById(id);
@@ -74,7 +74,7 @@ function showSource() {
   $("omni-code").parentElement.scrollTop = 0;
 }
 
-function presentPhase(index, running = false) {
+function presentPhase(index, resetRgb = false) {
   phaseIndex = index;
   const phase = phases[index];
   $("omni-stage-time").textContent = `Stage ${index + 1} of ${phases.length}`;
@@ -96,14 +96,16 @@ function presentPhase(index, running = false) {
     return option;
   }));
   showSource();
-  const rgbIndex = running && phase.frame === "open" ? index - 1 : index;
-  const reference = phase.motion?.[0] ?? frameSources?.[active.id]?.[rgbIndex];
-  showStagePerception(active.id === "fridge" ? phases[rgbIndex].frame : undefined, reference,
-    phases[rgbIndex].title, running && index > 0, workbench?.perception);
+  if (resetRgb) {
+    const initial = phases[0];
+    const reference = initial.motion?.[0] ?? frameSources?.[active.id]?.[0];
+    showStagePerception(active.id === "fridge" ? initial.frame : undefined,
+      reference, initial.title, workbench?.perception);
+  }
 }
 
-function showPhase(index) {
-  presentPhase(index);
+function showPhase(index, resetRgb = false) {
+  presentPhase(index, resetRgb);
   $("omni-stage-source").open = false;
   configureRun(phases, index, sources, repository, presentPhase, frameSources?.fridgeOpening, workbench);
 }
@@ -140,7 +142,7 @@ async function selectTask(task) {
     panel.hidden = strip.hidden = false;
     loading.hidden = true;
     buildStageStrip();
-    showPhase(0);
+    showPhase(0, true);
   } catch (error) {
     if (request !== selection) return;
     loading.textContent = error.message;

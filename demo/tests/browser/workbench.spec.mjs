@@ -115,6 +115,40 @@ for (const task of ["fridge", "pen"]) {
   });
 }
 
+test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
+  let release3D;
+  const waitFor3D = new Promise(resolve => { release3D = resolve; });
+  await page.route("**/views/trajectory-view.js?v=3", async route => {
+    await waitFor3D;
+    await route.continue();
+  });
+  await select(page, "#omnigibson", "pen");
+  const still = page.locator("#omni-rgb-frame");
+  const clip = page.locator("#omni-execution-video");
+  const stageButtons = page.locator("#omni-stages button");
+  await stageButtons.nth(3).click();
+  await expect(still).toHaveAttribute("src", /pen\/motion-0\.webp$/);
+  await expect(clip).toBeHidden();
+
+  await page.getByRole("button", { name: "Run stage 1", exact: true }).click();
+  try {
+    await expect(page.locator("#fridge-trace-steps [aria-current]")).toHaveText("Follow solved path", { timeout: 25_000 });
+    await expect(still).toHaveAttribute("src", /pen\/motion-0\.webp$/);
+    await expect(clip).toBeHidden();
+    await expect(page.locator("#fridge-path-viewport canvas")).toHaveCount(0);
+  } finally {
+    release3D();
+  }
+  await expect(page.getByRole("button", { name: "Run stage 2", exact: true })).toBeEnabled({ timeout: 35_000 });
+  await expect(still).toHaveAttribute("src", /pen\/motion-3\.webp$/);
+  await expect(clip).toBeHidden();
+
+  await stageButtons.nth(3).click();
+  await expect(still).toHaveAttribute("src", /pen\/motion-3\.webp$/);
+  await expect(clip).toBeHidden();
+  await expect(page.locator("#omni-frame-time")).toHaveText("2.45 s");
+});
+
 test("task switching clears a pending run and restores the fridge candidate picker", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await select(page, "#omnigibson", "fridge");
