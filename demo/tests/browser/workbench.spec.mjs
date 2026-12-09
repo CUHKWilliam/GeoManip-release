@@ -18,12 +18,20 @@ async function watchExecution(page) {
     const video = document.getElementById("omni-execution-video");
     window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [],
       timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [], keyStates: {},
-      runStages: [], runActivities: [], penFramesBeforePlayback: [], penRewinds: [], sawSeparateSensor: false };
+      runStages: [], runActivities: [], costsDuringSolve: {}, penFramesBeforePlayback: [], penRewinds: [], sawSeparateSensor: false };
     const rgbPanel = document.getElementById("omni-rgb-viewer");
     const optimizer = document.getElementById("fridge-optimizer-view");
     const geometryState = document.getElementById("fridge-geometry-state");
     const runStage = document.getElementById("omni-run-stage");
     const runActivity = document.getElementById("omni-run-activity");
+    new MutationObserver(() => {
+      if (["Solving waypoints…", "Solving FANUC TCP waypoints…"].includes(runActivity.textContent)) {
+        const phase = document.getElementById("omni-stage-time").textContent;
+        const panel = document.getElementById("stage-cost-functions");
+        if (!panel.hidden) window.workbenchEvidence.costsDuringSolve[phase] =
+          document.getElementById("stage-cost-code").textContent;
+      }
+    }).observe(runActivity, { childList: true });
     for (const [node, values] of [[runStage, window.workbenchEvidence.runStages],
       [runActivity, window.workbenchEvidence.runActivities]]) {
       new MutationObserver(() => {
@@ -113,6 +121,12 @@ for (const [route, task, stages] of cases) {
       .toEqual(stageOrder);
     expect(evidence.runActivities).toContain(task === "fanuc-pour" ? "Solving FANUC TCP waypoints…" : "Solving waypoints…");
     expect(evidence.runActivities).toContain("Executing the solved path…");
+    expect(evidence.costsDuringSolve[stageOrder[0]]).toMatch(/^([\s\S]*\bdef )/);
+    expect(evidence.costsDuringSolve[stageOrder[0]]).toContain("return ");
+    if (task === "typing") {
+      expect(evidence.costsDuringSolve[stageOrder[2]]).toContain("def stage_3_subgoal_constraint1(");
+      expect(evidence.costsDuringSolve[stageOrder[2]]).toContain("def stage_3_subgoal_constraint2(");
+    }
     await expect(page.locator("#omni-run-stage")).toHaveText(`Completed ${stages} stages.`);
     await expect(page.locator("#omni-run-elapsed")).toBeHidden();
     const rgbStages = task === "fridge" ? stageOrder.slice(0, -1) : stageOrder;
@@ -141,6 +155,12 @@ for (const [route, task, stages] of cases) {
       await expect(page.locator("#omni-frame-label")).toContainText("Isaac Sim recording");
       await expect(page.locator("#fridge-trace-status")).toContainText("Reproduced 2 TCP waypoints");
       await expect(page.locator("#omni-record-note")).toContainText("543 water particles");
+      await expect(page.locator("#stage-cost-title")).toHaveText("Cost functions · saved subgoal");
+      await expect(page.locator("#stage-cost-code")).toContainText("return 100.0 * np.sum");
+      await page.locator("#omni-stage-source summary").click();
+      await page.locator("#omni-source-select").selectOption("path_obj");
+      await expect(page.locator("#omni-code")).toContainText("def objective(");
+      await expect(page.locator("#omni-code")).toContainText("return cost");
       const geometry = page.locator("#fridge-geometry-state");
       const stageButtons = page.locator("#omni-stages button");
       await expect(geometry).toHaveText("Cup on table · gripper open");

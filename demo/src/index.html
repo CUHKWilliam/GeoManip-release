@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js?v=17"></script>
-  <link rel="stylesheet" href="styles/workbench.css?v=8">
+  <script type="module" src="app/main.js?v=18"></script>
+  <link rel="stylesheet" href="styles/workbench.css?v=9">
 </head>
 <body>
   <header class="site-header">
@@ -127,6 +127,10 @@
             <div id="omni-parts" class="part-chips"></div>
             <p id="omni-relation"></p>
           </div>
+          <section id="stage-cost-functions" class="example-code stage-costs" aria-labelledby="stage-cost-title" hidden>
+            <div class="code-head"><h4 id="stage-cost-title">Cost functions</h4></div>
+            <pre tabindex="0" aria-labelledby="stage-cost-title"><code id="stage-cost-code"></code></pre>
+          </section>
           <section class="fridge-trace" id="fridge-trace" aria-labelledby="fridge-trace-title" hidden>
             <div class="fridge-part-heading"><h4 id="fridge-trace-title">Stage analysis</h4></div>
             <label class="omni-target" for="fridge-target-angle">Example door target <select id="fridge-target-angle"><option value="45">45°</option><option value="55">55°</option><option value="60" selected>60°</option><option value="65">65°</option><option value="70">70°</option></select></label>

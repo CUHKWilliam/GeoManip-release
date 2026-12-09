@@ -45,7 +45,7 @@ export function prepareWorkbench(task, data, repository, sources) {
     const stages = data.stages.map((phase) => {
       const program = exportSource({ source: phase.subgoalSource,
         provenance: "Objective saved by the original FANUC planner." }, `${task.id}-${phase.id}`, "Original subgoal objective");
-      return { ...phase, code: [program.key, "path_solver"] };
+      return { ...phase, costKeys: [program.key], code: [program.key, "path_solver", "path_obj"] };
     });
     return { ...data, stages, keepExecutionFrame: true, maxPlaybackRate: 1 };
   }
@@ -59,12 +59,13 @@ export function prepareWorkbench(task, data, repository, sources) {
     const programs = names.map((f) => exportSource(f, `${task.id}-${f.name}`, f.title ?? phase.title));
     const path = released.find(({ kind }) => kind === "path");
     const pathProgram = path ? exportSource(path, `${task.id}-${path.name}`, "Published path constraint") : undefined;
-    return { ...phase, programs, pathProgram, frame: task.id,
+    const costKeys = [...programs.map(({ key }) => key), ...(pathProgram ? [pathProgram.key] : [])];
+    return { ...phase, programs, pathProgram, costKeys, frame: task.id,
       parts: phase.parts ?? perception.parts.map(({ label }) => label),
       note: phase.note ?? (phase.action ? "Run the published grasp or release command." :
         "Evaluate the released constraint on the registered Meta-World geometry."),
-      code: [...programs.map(({ key }) => key), ...(pathProgram ? [pathProgram.key] : []),
-        "parser", meta ? "mw_register" : "segment", "path_solver", meta ? "mw_interpolation" : "queue"] };
+      code: [...costKeys, "parser", meta ? "mw_register" : "segment",
+        "path_solver", "path_obj", meta ? "mw_interpolation" : "queue"] };
   });
   const referenceTiming = ["pen", "carrot"].includes(task.id);
   return { platform: data.platform, fixture: data.fixture, perception, stages,

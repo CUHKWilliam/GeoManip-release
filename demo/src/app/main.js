@@ -1,8 +1,8 @@
-import { fridgeConstraints, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=8";
+import { fridgeConstraints, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=9";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=8";
 import { configureRun, load3D, prepareSolver } from "./run-controller.js?v=16";
-import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=7";
+import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const selector = $("omni-source-select");
@@ -73,6 +73,21 @@ function showSource() {
   $("omni-code").parentElement.scrollTop = 0;
 }
 
+function showStageCosts(phase, index) {
+  const panel = $("stage-cost-functions");
+  const entries = (phase.costKeys ?? []).map(key => sources[key]);
+  panel.hidden = !entries.length;
+  if (panel.hidden) return;
+  $("stage-cost-title").textContent = workbench?.platform === "fanuc" ?
+    "Cost functions · saved subgoal" : phase.close || phase.hold ?
+      "Cost functions · preceding solve" : "Cost functions";
+  const stageNumber = phase.codeStage ?? index + 1;
+  const source = entries.map(entry => bindStageCode(entry.source.trimEnd(), stageNumber)).join("\n\n");
+  const code = $("stage-cost-code");
+  showPython(code, source);
+  code.parentElement.scrollTop = 0;
+}
+
 function presentPhase(index, resetRgb = false) {
   phaseIndex = index;
   const phase = phases[index];
@@ -81,6 +96,7 @@ function presentPhase(index, resetRgb = false) {
   $("omni-instruction").textContent = active.title;
   $("omni-relation").textContent = phase.note;
   showStageConstraints(phase.close || phase.hold ? null : phase.geometry, index);
+  showStageCosts(phase, index);
   $("omni-code").parentElement.classList.toggle("fridge-stage-code", active.id === "fridge");
   $("omni-parts").replaceChildren(...phase.parts.map((part) => {
     const span = document.createElement("span");
@@ -91,7 +107,7 @@ function presentPhase(index, resetRgb = false) {
   selector.replaceChildren(...phase.code.map((key) => {
     const option = document.createElement("option");
     option.value = key;
-    option.textContent = sources?.[key]?.title ?? "Loading source…";
+    option.textContent = key === "path_obj" ? "Shared path objective" : sources?.[key]?.title ?? "Loading source…";
     return option;
   }));
   showSource();

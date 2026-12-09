@@ -228,6 +228,16 @@
 .fridge-constraint-grid article:nth-child(2) { border-top-color: #c7fb6f; }
 .fridge-constraint-grid p { font-size: .9rem; margin: 3px 0 6px; color: var(--muted); }
 .fridge-constraint-grid code { display: block; font: .85rem/1.35 var(--mono); color: #d9f2f8; }
+.stage-costs {
+  margin-top: 12px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.stage-costs h4 { margin: 0; font-size: .86rem; font-weight: 600; }
+.stage-costs pre { max-height: min(24rem, 52vh); }
+
 .omni-stage-source pre.fridge-stage-code { max-height: min(27rem, 58vh); }
 .omni-stage-source summary { padding: 10px 12px; cursor: pointer; color: #d6e6ed; }
 .omni-target { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: .86rem; }
