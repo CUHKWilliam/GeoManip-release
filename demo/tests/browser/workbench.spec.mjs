@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const cases = [
   ["#omnigibson", "fridge", 4], ["#omnigibson", "pen", 4], ["#omnigibson", "typing", 4],
-  ["#omnigibson", "fanuc-pour", 6], ["#studio", "shelf-place", 3], ["#studio", "button-top", 4],
+  ["#omnigibson", "fanuc-pour", 9], ["#studio", "shelf-place", 3], ["#studio", "button-top", 4],
   ["#studio", "button-side", 4], ["#studio", "handle-press", 3],
 ];
 
@@ -134,14 +134,21 @@ for (const [route, task, stages] of cases) {
     }
     if (task === "fanuc-pour") {
       expect(evidence.steps).toContain("Isaac Sim recording");
-      expect(evidence.timestamps["Stage 1 of 6"][0]).toBeLessThan(.10);
-      expect(evidence.timestamps["Stage 6 of 6"].at(-1)).toBeGreaterThan(15.95);
-      await expect(page.locator("#omni-frame-time")).toHaveText("16.07 s");
+      expect(evidence.timestamps["Stage 1 of 9"][0]).toBeLessThan(.10);
+      expect(evidence.timestamps["Stage 9 of 9"].at(-1)).toBeGreaterThan(19.7);
+      await expect(page.locator("#omni-frame-time")).toHaveText("19.80 s");
       await expect(page.locator("#omni-frame-label")).toContainText("Isaac Sim recording");
-      await expect(page.locator("#fridge-trace-status")).toContainText("Reproduced 6 TCP waypoints");
+      await expect(page.locator("#fridge-trace-status")).toContainText("Reproduced 2 TCP waypoints");
       await expect(page.locator("#omni-record-note")).toContainText("543 water particles");
-      await expect(page.locator("#fridge-geometry-state")).toHaveText("Cup grasped · tilt 0°");
-      await page.locator("#omni-stages button").nth(4).click();
+      const geometry = page.locator("#fridge-geometry-state");
+      const stageButtons = page.locator("#omni-stages button");
+      await expect(geometry).toHaveText("Cup on table · gripper open");
+      await stageButtons.nth(7).click();
+      await expect(geometry).toHaveText("Cup on table · gripper open");
+      await expect(page.locator("#omni-frame-time")).toHaveText("19.43 s");
+      await stageButtons.nth(6).click();
+      await expect(geometry).toHaveText("Cup grasped · tilt 0°");
+      await stageButtons.nth(4).click();
       await expect(page.locator("#fridge-geometry-state")).toHaveText("Cup grasped · tilt 105°");
     }
     if (task === "pen") {
@@ -167,7 +174,7 @@ for (const [route, task, stages] of cases) {
 test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
   let release3D;
   const waitFor3D = new Promise(resolve => { release3D = resolve; });
-  await page.route("**/views/trajectory-view.js?v=14", async route => {
+  await page.route("**/views/trajectory-view.js?v=15", async route => {
     await waitFor3D;
     await route.continue();
   });

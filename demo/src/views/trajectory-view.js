@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { createFanucScene } from "./fanuc-scene.js";
+import { createFanucScene } from "./fanuc-scene.js?v=2";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { STLLoader } from "../vendor/three/STLLoader.js";
 

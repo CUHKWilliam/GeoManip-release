@@ -62,17 +62,22 @@ export function createFanucScene(root, scene, coordinates) {
       link.quaternion.setFromAxisAngle(axis, THREE.MathUtils.lerp(first[index], last[index], mix));
     }
     const clamp = motion?.close;
+    const release = motion?.open;
+    const releasing = release && elapsed >= release[0];
     const closure = clamp ? THREE.MathUtils.clamp((elapsed - clamp[0]) / clamp[1], 0, 1) :
       Number(Boolean(motion?.startsGrasped));
+    const jawCommand = releasing ? 1 - THREE.MathUtils.clamp((elapsed - release[0]) / release[1], 0, 1) : closure;
     for (const { jaw, rest, axis, contactTravel } of jaws) {
-      jaw.position.copy(rest).addScaledVector(axis, Math.min(contactTravel, .034 * smooth(closure)));
+      jaw.position.copy(rest).addScaledVector(axis, Math.min(contactTravel, .034 * smooth(jawCommand)));
     }
-    const grasped = closure === 1;
+    const placed = releasing || motion?.startsPlaced;
+    const grasped = !placed && closure === 1;
     const parent = grasped ? wrist : root;
     if (cup.parent !== parent) {
       parent.add(cup);
       setPose(cup, grasped ? scene.cup.held : scene.cup.rest);
     }
+    if (placed) return jawCommand > 0 ? "Cup on table · gripper opening" : "Cup on table · gripper open";
     if (!grasped) return closure > 0 ? "Gripper closing" : "Gripper open";
     cup.getWorldQuaternion(rotation);
     const cosTilt = cupAxis.copy(up).applyQuaternion(rotation).dot(up);

@@ -1,8 +1,8 @@
 import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=8";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=8";
-import { configureRun, load3D, prepareSolver } from "./run-controller.js?v=15";
-import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=6";
+import { configureRun, load3D, prepareSolver } from "./run-controller.js?v=16";
+import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const selector = $("omni-source-select");
@@ -155,7 +155,7 @@ async function selectTask(task) {
       `${releaseRepository}${platform === "meta" ? "metaworld_experiment" : "omnigibson_experiment"}`;
     runner.textContent = fanuc ? "FANUC plan and provenance" : "Released runner";
     if (fanuc) {
-      $("omni-record-note").textContent = "FANUC LR Mate 200iD · Isaac Sim recording. Each stage re-solves the Cartesian path from the saved GeoManip subgoal. The matching PhysX run measured 543 water particles reaching the plate.";
+      $("omni-record-note").textContent = "FANUC LR Mate 200iD · Isaac Sim recording. Each stage re-solves the Cartesian path from the saved GeoManip subgoal. After pouring, the arm sets the cup back on the table and retracts. The matching PhysX run measured 543 water particles reaching the plate.";
     }
     $("fridge-optimizer-view").querySelector(".legend-joint").hidden = task.id !== "fridge";
     panel.hidden = strip.hidden = false;

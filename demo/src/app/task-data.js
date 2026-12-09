@@ -10,7 +10,7 @@ export function loadWorkbench(task, platform) {
   if (!dataCache.has(task.id)) {
     dataCache.set(task.id, (async () => {
       if (task.platform === "fanuc") {
-        const [data, fanucScene] = await Promise.all([read(`${task.id}/task.json`), read(`${task.id}/scene.json`)]);
+        const [data, fanucScene] = await Promise.all([read(`${task.id}/task.json?v=2`), read(`${task.id}/scene.json?v=2`)]);
         return { ...data, fixture: { ...data.fixture, fanucScene, coordinates: data.source } };
       }
       if (platform === "meta") return read(`${task.id}/task.json`);

@@ -15,8 +15,9 @@ for (const file of (await filesIn("src")).filter(file => file.endsWith(".js"))) 
 
 const assets = "public/assets";
 async function asset(name) {
-  assert(name && !path.isAbsolute(name) && !name.split("/").includes(".."), `Invalid asset path: ${name}`);
-  assert((await stat(path.join(assets, name))).isFile(), `Missing asset: ${name}`);
+  const file = name?.split("?", 1)[0];
+  assert(file && !path.isAbsolute(file) && !file.split("/").includes(".."), `Invalid asset path: ${name}`);
+  assert((await stat(path.join(assets, file))).isFile(), `Missing asset: ${file}`);
 }
 const data = async (name) => JSON.parse(await readFile(path.join(assets, name), "utf8"));
 
@@ -50,7 +51,7 @@ async function validateParts(parts) {
 
 for (const frames of Object.values(await data("omni-frames/frames.json"))) await validateFrames(frames);
 const scenes = [
-  ["pen", "vision", 4], ["typing", "vision", 4], ["fanuc-pour", "task", 6],
+  ["pen", "vision", 4], ["typing", "vision", 4], ["fanuc-pour", "task", 9],
   ["shelf-place", "task", 3], ["button-top", "task", 4], ["button-side", "task", 4], ["handle-press", "task", 3],
 ];
 for (const [id, kind, count] of scenes) {
