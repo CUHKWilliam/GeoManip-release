@@ -150,7 +150,7 @@ function paint(model = {}) {
 function load3D() {
   if (optimizerModule) return optimizerModule;
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule = import("../views/trajectory-view.js?v=3").then(({ createOptimizerView }) => {
+  optimizerModule = import("../views/trajectory-view.js?v=7").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);

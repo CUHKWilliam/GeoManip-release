@@ -10,6 +10,7 @@ UPRIGHT = [90, -90, 0]
 ACROSS = [90, 0, 90]
 GRIPPER = {"gripper center": [0, 0, 0], "gripper tip": [0, -.073, 0]}
 DIRECTIONS = {"gripper approach": [0, -1, 0]}
+KEYCAP = {"size": [.025, .027, .012], "travel": .002}
 
 FIXTURES = {
     "pen": {
@@ -21,8 +22,11 @@ FIXTURES = {
     },
     "typing": {
         "start": [.18, .06, .54, 0, 0, 0, 1],
-        "fixed": {"H key": [.32, .19, .302], "I key": [.40, .24, .302]},
-        "local": GRIPPER, "directions": DIRECTIONS,
+        "fixed": {"H key": [.32, .19, .308], "I key": [.40, .24, .308]},
+        "keycap": KEYCAP,
+        # The Fetch finger STL ends at +31 mm, with its body offset by -25 mm.
+        # The viewer maps the mesh's forward X axis to the planner's -Y axis.
+        "local": {**GRIPPER, "gripper tip": [0, -.006, 0]}, "directions": DIRECTIONS,
     },
     "carrot": {
         "start": [.18, .16, .55, 0, 0, 0, 1],
@@ -49,10 +53,10 @@ COSTS = {
     ],
     "typing": [
         [("Orient the closed gripper tip above H", "gripper tip", "H key", .09, KEY_PRESS_GUIDE, DOWN)],
-        [("Press H from above", "gripper tip", "H key", 0, KEY_PRESS_GUIDE, DOWN)],
+        [("Press H from above", "gripper tip", "H key", -KEYCAP["travel"], KEY_PRESS_GUIDE, DOWN)],
         [("Lift from H before translating", "gripper tip", "H key", .09, KEY_PRESS_GUIDE, DOWN),
          ("Move above I at clearance", "gripper tip", "I key", .09, KEY_PRESS_GUIDE, DOWN)],
-        [("Press I from above", "gripper tip", "I key", 0, KEY_PRESS_GUIDE, DOWN)],
+        [("Press I from above", "gripper tip", "I key", -KEYCAP["travel"], KEY_PRESS_GUIDE, DOWN)],
     ],
     "carrot": [
         [("Approach the knife handle", "gripper center", "knife handle", 0, DOWN_GUIDE, DOWN)],

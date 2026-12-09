@@ -96,6 +96,12 @@ class WorkbenchTest(unittest.TestCase):
                             else:
                                 approaches = rotations.apply(fixture["directions"]["gripper approach"])
                                 np.testing.assert_allclose(approaches, np.broadcast_to([0, 0, -1], approaches.shape), atol=.01)
+                                if number in (2, 4):
+                                    key = "H key" if number == 2 else "I key"
+                                    pressed_surface = np.array(fixture["fixed"][key])
+                                    pressed_surface[2] -= fixture["keycap"]["travel"]
+                                    tip = poses[-1, :3] + rotations[-1].apply(fixture["local"]["gripper tip"])
+                                    np.testing.assert_allclose(tip, pressed_surface, atol=.0001)
 
     def test_meta_world_captured_tasks(self):
         for name in ("shelf-place", "button-top", "button-side", "handle-press"):

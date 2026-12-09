@@ -59,9 +59,24 @@ function createGripper(scene, render) {
   const pad = new THREE.MeshStandardMaterial({ color: 0xf1f7fa, roughness: .52 });
   const fallback = [
     box(body, [.095, .084, .046], [-.035, 0, 0], metal),
-    box(left, [.072, .012, .020], [.039, 0, 0], pad),
-    box(right, [.072, .012, .020], [.039, 0, 0], pad),
+    box(left, [.060, .0103, .0223], [.001, .008575, 0], pad),
+    box(right, [.060, .0103, .0223], [.001, -.008575, 0], pad),
   ];
+  function fingertip(mesh) {
+    mesh.geometry.computeBoundingBox();
+    const front = mesh.geometry.boundingBox.max.x;
+    const positions = mesh.geometry.getAttribute("position");
+    const points = [];
+    for (let i = 0; i < positions.count; i++) {
+      if (positions.getX(i) >= front - .0001) {
+        points.push(new THREE.Vector3().fromBufferAttribute(positions, i));
+      }
+    }
+    return { mesh, points };
+  }
+
+  let fingertips = fallback.slice(1).map(fingertip);
+  const worldPoint = new THREE.Vector3();
   const loader = new STLLoader();
   const load = (file, group, material, y = 0) => loader.loadAsync(`assets/fridge/fetch/${file}.STL`).then((geometry) => {
     const mesh = new THREE.Mesh(geometry, material);
@@ -75,6 +90,7 @@ function createGripper(scene, render) {
       mesh.geometry.dispose();
     }
     for (const { group, mesh } of meshes) group.add(mesh);
+    fingertips = meshes.slice(1).map(({ mesh }) => fingertip(mesh));
     render();
   }).catch((error) => {
     console.warn("Fetch gripper assets could not load", error);
@@ -85,6 +101,19 @@ function createGripper(scene, render) {
       const jawCenter = THREE.MathUtils.lerp(.065425, closedCenter, closure);
       left.position.y = -jawCenter;
       right.position.y = jawCenter;
+    },
+    tipHeightOver(x, y, halfWidth, halfDepth) {
+      pose.updateMatrixWorld(true);
+      let height = Infinity;
+      for (const { mesh, points } of fingertips) {
+        for (const point of points) {
+          worldPoint.copy(point).applyMatrix4(mesh.matrixWorld);
+          if (Math.abs(worldPoint.x - x) <= halfWidth && Math.abs(worldPoint.y - y) <= halfDepth) {
+            height = Math.min(height, worldPoint.z);
+          }
+        }
+      }
+      return height;
     },
     closingDirection: (direction) => direction.set(0, 1, 0).applyQuaternion(pose.quaternion),
   };
@@ -133,13 +162,25 @@ function workbenchGeometry(scene, fixture) {
   let rest;
   let openingGuide;
   let penAxis;
+  let keycaps;
   if (fixture.id === "typing") {
     box(root, [.43, .20, .022], [.32, .20, .286], material(0x485463));
-    for (let x = 0; x < 13; x++) for (let y = 0; y < 5; y++) {
-      box(root, [.023, .024, .011], [.137 + x * .029, .126 + y * .038, .299], material(0x242b32));
-    }
-    for (const [label, color] of [["H key", 0x6ad6eb], ["I key", 0xf7ae73]]) {
-      box(root, [.025, .027, .012], fixture.fixed[label], material(color));
+    const size = fixture.keycap.size;
+    keycaps = [["H", 0x6ad6eb], ["I", 0xf7ae73]].map(([label, color]) => {
+      const [x, y, top] = fixture.fixed[`${label} key`];
+      const restZ = top - size[2] / 2;
+      const mesh = box(root, size, [x, y, restZ], material(color));
+      return { label, mesh, top, restZ };
+    });
+    const keyMaterial = material(0x242b32);
+    for (let column = 0; column < 13; column++) {
+      for (let row = 0; row < 5; row++) {
+        const x = .137 + column * .029;
+        const y = .126 + row * .038;
+        if (keycaps.some(({ mesh }) => Math.abs(x - mesh.position.x) < (size[0] + .023) / 2 &&
+            Math.abs(y - mesh.position.y) < (size[1] + .024) / 2)) continue;
+        box(root, [.023, .024, .011], [x, y, .299], keyMaterial);
+      }
     }
   } else {
     const pen = fixture.id === "pen";
@@ -174,7 +215,7 @@ function workbenchGeometry(scene, fixture) {
     }
     root.add(moving);
   }
-  return { root, moving, rest, openingGuide, penAxis, pivot: [.32, .20, .31] };
+  return { root, moving, rest, openingGuide, penAxis, keycaps, pivot: [.32, .20, .31] };
 }
 
 function disposeFixture(group) {
@@ -345,6 +386,14 @@ export function createOptimizerView(viewport) {
     let geometryLabel = "";
     if (fixture?.id === "typing") {
       geometryLabel = closing >= .99 ? "Gripper closed" : closing > 0 ? "Gripper closing" : "Gripper open";
+      const { size, travel } = fixture.keycap;
+      for (const { label, mesh, top, restZ } of workbench.keycaps) {
+        const tipHeight = gripper.pose.visible && closing >= .99 ?
+          gripper.tipHeightOver(mesh.position.x, mesh.position.y, size[0] / 2, size[1] / 2) : Infinity;
+        const depth = THREE.MathUtils.clamp(top - tipHeight, 0, travel);
+        mesh.position.z = restZ - depth;
+        if (depth >= .0001) geometryLabel += ` · ${label} pressed ${(depth * 1000).toFixed(1)} mm`;
+      }
     } else if (penGrip && (orientationGuide || closing > .5)) {
       const penDirection = positionTo.fromArray(fixture.directions["pen axis"])
         .applyQuaternion(workbench.moving.quaternion);

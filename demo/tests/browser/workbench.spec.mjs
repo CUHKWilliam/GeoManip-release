@@ -16,10 +16,17 @@ async function watchExecution(page) {
   await page.evaluate(() => {
     const video = document.getElementById("omni-execution-video");
     window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [],
-      timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [] };
+      timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [], keyStates: {} };
     const rgbPanel = document.getElementById("omni-rgb-viewer");
     const optimizer = document.getElementById("fridge-optimizer-view");
     const geometryState = document.getElementById("fridge-geometry-state");
+    new MutationObserver(() => {
+      const stage = document.getElementById("omni-stage-time").textContent;
+      const geometry = geometryState.textContent;
+      if (!stage || !geometry.startsWith("Gripper closed")) return;
+      const states = window.workbenchEvidence.keyStates[stage] ??= [];
+      if (states.at(-1) !== geometry) states.push(geometry);
+    }).observe(geometryState, { childList: true });
     function sample() {
       const evidence = window.workbenchEvidence;
       const proposalView = document.getElementById("fridge-run-proposals");
@@ -74,8 +81,15 @@ for (const [route, task, stages] of cases) {
       expect(evidence.timestamps["Stage 3 of 4"].at(-1)).toBeGreaterThan(3.75);
     }
     if (task === "typing") {
-      expect(stageOrder.map(stage => evidence.geometryAtStart[stage])).toEqual(
-        stageOrder.map(() => "Gripper closed"));
+      for (const stage of stageOrder) expect(evidence.geometryAtStart[stage]).toMatch(/^Gripper closed/);
+      const pressH = "Gripper closed · H pressed 2.0 mm";
+      const pressI = "Gripper closed · I pressed 2.0 mm";
+      expect(evidence.keyStates["Stage 1 of 4"]).toEqual(["Gripper closed"]);
+      expect(evidence.keyStates["Stage 2 of 4"]).toContain(pressH);
+      expect(evidence.keyStates["Stage 3 of 4"].at(-1)).toBe("Gripper closed");
+      expect(evidence.keyStates["Stage 3 of 4"].join()).not.toContain("I pressed");
+      expect(evidence.keyStates["Stage 4 of 4"]).not.toContain(pressH);
+      await expect(page.locator("#fridge-geometry-state")).toHaveText(pressI);
     }
     if (task === "carrot") {
       await expect(page.locator("#fridge-geometry-state")).toHaveText(
@@ -118,7 +132,7 @@ for (const task of ["fridge", "pen"]) {
 test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
   let release3D;
   const waitFor3D = new Promise(resolve => { release3D = resolve; });
-  await page.route("**/views/trajectory-view.js?v=3", async route => {
+  await page.route("**/views/trajectory-view.js?v=7", async route => {
     await waitFor3D;
     await route.continue();
   });

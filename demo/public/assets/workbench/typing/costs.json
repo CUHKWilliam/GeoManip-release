@@ -14,13 +14,21 @@
       "H key": [
         0.32,
         0.19,
-        0.302
+        0.308
       ],
       "I key": [
         0.4,
         0.24,
-        0.302
+        0.308
       ]
+    },
+    "keycap": {
+      "size": [
+        0.025,
+        0.027,
+        0.012
+      ],
+      "travel": 0.002
     },
     "local": {
       "gripper center": [
@@ -30,7 +38,7 @@
       ],
       "gripper tip": [
         0,
-        -0.073,
+        -0.006,
         0
       ]
     },
@@ -59,7 +67,7 @@
       {
         "name": "stage_2_subgoal_constraint1",
         "title": "Press H from above",
-        "source": "def stage_2_subgoal_constraint1():\n    \"\"\"Press H from above.\"\"\"\n    part = get_point_cloud(\"gripper tip\")\n    target = get_point_cloud(\"H key\")\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = np.linalg.norm(get_point_cloud(\"gripper approach\") - [0, 0, -1]) ** 2\n    return position_cost + orientation_cost",
+        "source": "def stage_2_subgoal_constraint1():\n    \"\"\"Press H from above.\"\"\"\n    part = get_point_cloud(\"gripper tip\")\n    target = get_point_cloud(\"H key\") + [0, 0, -0.002]\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = np.linalg.norm(get_point_cloud(\"gripper approach\") - [0, 0, -1]) ** 2\n    return position_cost + orientation_cost",
         "seed": [
           90,
           0,
@@ -93,7 +101,7 @@
       {
         "name": "stage_4_subgoal_constraint1",
         "title": "Press I from above",
-        "source": "def stage_4_subgoal_constraint1():\n    \"\"\"Press I from above.\"\"\"\n    part = get_point_cloud(\"gripper tip\")\n    target = get_point_cloud(\"I key\")\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = np.linalg.norm(get_point_cloud(\"gripper approach\") - [0, 0, -1]) ** 2\n    return position_cost + orientation_cost",
+        "source": "def stage_4_subgoal_constraint1():\n    \"\"\"Press I from above.\"\"\"\n    part = get_point_cloud(\"gripper tip\")\n    target = get_point_cloud(\"I key\") + [0, 0, -0.002]\n    position_cost = 100 * np.linalg.norm(part - target) ** 2\n    orientation_cost = np.linalg.norm(get_point_cloud(\"gripper approach\") - [0, 0, -1]) ** 2\n    return position_cost + orientation_cost",
         "seed": [
           90,
           0,
