@@ -147,6 +147,49 @@ function candidateOutline(scene) {
   return outline;
 }
 
+function createCarrotKnife(fixture, handleWidth) {
+  const knife = new THREE.Group();
+  knife.quaternion.copy(crossGripRoll).invert();
+
+  // The knife mesh is drawn flat. After mounting it in the grip frame,
+  // its edge vertex matches the point used by the cutting constraints.
+  const [edgeX, , edgeDepth] = fixture.local["cutting edge"];
+  const blade = new THREE.Shape();
+  blade.moveTo(-.028, .005);
+  blade.quadraticCurveTo(-.069, .003, -.119, -.010);
+  blade.quadraticCurveTo(-.160, -.021, -.177, -.029);
+  blade.quadraticCurveTo(-.177, -.034, -.162, -.036);
+  blade.quadraticCurveTo(-.143, -edgeDepth, edgeX, -edgeDepth);
+  blade.quadraticCurveTo(-.078, -edgeDepth, -.047, -.028);
+  blade.quadraticCurveTo(-.037, -.022, -.033, -.008);
+  blade.lineTo(-.028, -.006);
+  blade.closePath();
+  const bladeGeometry = new THREE.ExtrudeGeometry(blade, { depth: .003, bevelEnabled: false, curveSegments: 6 });
+  bladeGeometry.translate(0, 0, -.0015);
+  knife.add(new THREE.Mesh(bladeGeometry,
+    new THREE.MeshStandardMaterial({ color: 0x27292c, metalness: .12, roughness: .58 })));
+
+  const bevel = .002;
+  const halfWidth = handleWidth / 2 - bevel;
+  const handle = new THREE.Shape();
+  handle.moveTo(-.044, .005);
+  handle.quadraticCurveTo(-.034, halfWidth, -.015, halfWidth);
+  handle.lineTo(.028, halfWidth);
+  handle.quadraticCurveTo(.044, halfWidth, .044, 0);
+  handle.quadraticCurveTo(.044, -halfWidth, .028, -halfWidth);
+  handle.lineTo(-.015, -halfWidth);
+  handle.quadraticCurveTo(-.034, -halfWidth, -.044, -.005);
+  handle.closePath();
+  const handleGeometry = new THREE.ExtrudeGeometry(handle, {
+    depth: .015, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 6,
+  });
+  handleGeometry.translate(0, 0, -.0075);
+  knife.add(new THREE.Mesh(handleGeometry,
+    new THREE.MeshStandardMaterial({ color: 0x111214, roughness: .78 })));
+
+  return knife;
+}
+
 function workbenchGeometry(scene, fixture) {
   const root = new THREE.Group();
   const moving = new THREE.Group();
@@ -160,7 +203,6 @@ function workbenchGeometry(scene, fixture) {
     return { root, moving, pivot: [0, .65, .2], sensor: true };
   }
   box(root, [.75, .60, .035], [.3, .23, .26], material(0x574239));
-  const metal = material(0xb3bcc6);
   const bright = material(0xc7fb6f);
   let rest;
   let restOrientation;
@@ -213,11 +255,7 @@ function workbenchGeometry(scene, fixture) {
       handleWidth = fixture["knife handle width"];
       // Closing at the downward grasp pose preserves the flat resting blade.
       restOrientation = crossGripRoll;
-      const knife = new THREE.Group();
-      knife.quaternion.copy(restOrientation).invert();
-      box(knife, [.13, .054, .005], [-.112, -.012, 0], metal);
-      box(knife, [.075, handleWidth, .019], [.005, 0, 0], material(0x303740));
-      moving.add(knife);
+      moving.add(createCarrotKnife(fixture, handleWidth));
       const food = new THREE.Mesh(new THREE.CapsuleGeometry(.027, .14, 6, 12), material(0xf48a36));
       food.rotation.z = Math.PI / 2;
       food.position.set(...fixture.fixed["cut point"]);
@@ -290,7 +328,9 @@ export function createOptimizerView(viewport) {
   };
   const reset = () => {
     const target = workbench ? new THREE.Vector3(...workbench.pivot) : viewTarget;
-    const orbitOffset = viewPosition.clone().sub(viewTarget);
+    // Show the blade face from the knife side of the gripper.
+    const orbitOffset = fixtureId === "carrot" ? new THREE.Vector3(-1.08, -.78, 1.42) :
+      viewPosition.clone().sub(viewTarget);
     if (workbench && !workbench.sensor) orbitOffset.multiplyScalar(.72);
     camera.position.copy(target).add(orbitOffset);
     controls.target.copy(target);

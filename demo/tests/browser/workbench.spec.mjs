@@ -174,7 +174,7 @@ for (const task of ["fridge", "pen", "carrot"]) {
 test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
   let release3D;
   const waitFor3D = new Promise(resolve => { release3D = resolve; });
-  await page.route("**/views/trajectory-view.js?v=11", async route => {
+  await page.route("**/views/trajectory-view.js?v=12", async route => {
     await waitFor3D;
     await route.continue();
   });
