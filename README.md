@@ -2,7 +2,7 @@
 
 GeoManip formulates manipulation tasks as geometric relations between object parts and optimizes robot trajectories against the resulting costs.
 
-[Paper](https://arxiv.org/abs/2501.09783) · [Project page](https://geoconstraintmanip.github.io/)
+[Paper](https://arxiv.org/abs/2501.09783) · [Project page](https://geoconstraintmanip.github.io/) · [Follow-up: SEAM (CVPR 2026)](https://github.com/CUHKWilliam/SEAM-release)
 
 ## Quick start
 
@@ -56,3 +56,7 @@ The browser commands require Node.js 20+ and Python 3.10+. The Chrome suite uses
 The [reproduction guide](reproduction/README.md) covers six verified native Meta-World trials through `metaworld_experiment/cached_runner.py` and the offline SAM and asset builders. The browser workbench solves the task geometry with reconstructed OmniGibson fixtures and captured Meta-World geometry. Native OmniGibson replay requires the original task scene definitions and generated caches.
 
 See the [verification report](demo/docs/verification.md) for per-task results and the [source and asset notices](NOTICE.md) for attribution and redistribution terms.
+
+## Follow-up work: SEAM (CVPR 2026)
+
+**[SEAM: Rethinking Intermediate Representation for VLM-based Robot Manipulation](https://github.com/CUHKWilliam/SEAM-release)** ([Project page & Studio](https://cuhkwilliam.github.io/seam/) · [Paper](https://arxiv.org/abs/2511.19315)) builds directly on GeoManip's geometric-constraint formulation. Instead of generating low-level keypoint code from scratch per task, SEAM introduces a compositional intermediate vocabulary (`get_axis`, `get_plane`, `move_cost`, `parallel_cost`, `rotate_cost`, …) paired with retrieval-augmented few-shot part segmentation, and uses the same modular repository and simulation-verification workflow.
