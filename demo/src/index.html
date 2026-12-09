@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js?v=18"></script>
-  <link rel="stylesheet" href="styles/workbench.css?v=9">
+  <script type="module" src="app/main.js?v=19"></script>
+  <link rel="stylesheet" href="styles/workbench.css?v=10">
 </head>
 <body>
   <header class="site-header">
@@ -40,11 +40,10 @@
       </figure>
     </section>
 
-    <section class="section layout" id="omnigibson" aria-labelledby="omni-title">
+    <section class="section layout studio-section" id="omnigibson" aria-labelledby="omni-title">
       <div class="section-heading" id="studio">
         <p class="eyebrow">OmniGibson &amp; Isaac Sim · GeoManip demonstrations</p>
-        <h2 id="omni-title">Geometry in action</h2>
-        <p>Inspect the parts, cost functions, and solver output for a selected stage alongside its RGB reference frame.</p>
+        <h2 id="omni-title">Manipulation Studio</h2>
       </div>
       <div id="omni-host"><div id="simulation-workbench" data-loading>
       <p id="workbench-loading" role="status">Loading…</p>
@@ -116,48 +115,57 @@
               <button id="fridge-path-solved" class="stage-replay" type="button">Show solved path</button>
             </div>
           </section>
-          <p id="fridge-path-note" class="source-label" hidden>Live solve on example cabinet geometry. The 3D execution follows this run’s waypoints at illustrative speeds. <span id="workbench-fetch-credit"><a href="https://github.com/fetchrobotics/fetch_ros/tree/d22b98f6c21577895f4d2e3a8bd54e329083732b/fetch_description">Fetch Robotics’ gripper meshes</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>).</span> <span id="workbench-fanuc-credit" hidden><a href="assets/workbench/fanuc-pour/fanuc-meshes-license.txt">FANUC mesh license</a>.</span></p>
-          <section class="fridge-constraints" id="fridge-constraints" aria-label="Geometric constraints" hidden></section>
         </div>
         <div class="omni-description">
-          <span class="inspection-kicker" id="omni-stage-time"></span>
-          <h3 id="omni-task"></h3>
-          <p id="omni-instruction"></p>
-          <div class="relation-card">
-            <div id="omni-parts" class="part-chips"></div>
-            <p id="omni-relation"></p>
+          <div class="workbench-stage-heading">
+            <span class="inspection-kicker" id="omni-stage-time"></span>
+            <h3 id="omni-task"></h3>
           </div>
           <section id="stage-cost-functions" class="example-code stage-costs" aria-labelledby="stage-cost-title" hidden>
             <div class="code-head"><h4 id="stage-cost-title">Cost functions</h4></div>
             <pre tabindex="0" aria-labelledby="stage-cost-title"><code id="stage-cost-code"></code></pre>
           </section>
-          <section class="fridge-trace" id="fridge-trace" aria-labelledby="fridge-trace-title" hidden>
-            <div class="fridge-part-heading"><h4 id="fridge-trace-title">Stage analysis</h4></div>
-            <label class="omni-target" for="fridge-target-angle">Example door target <select id="fridge-target-angle"><option value="45">45°</option><option value="55">55°</option><option value="60" selected>60°</option><option value="65">65°</option><option value="70">70°</option></select></label>
-            <ol id="fridge-trace-steps" aria-label="Analysis progress"></ol>
-            <output id="fridge-trace-status" class="console-result" aria-live="polite">Run the stage to follow each Python operation and its geometry.</output>
-            <figure id="workbench-sensor-preview" class="workbench-sensor-preview" hidden>
-              <figcaption id="workbench-sensor-label"></figcaption>
-              <div class="workbench-sensor-media">
-                <img id="workbench-sensor-frame" alt="Recorded RGB used for part segmentation" width="480" height="480">
+          <div id="workbench-analysis" class="workbench-analysis" tabindex="0" aria-label="Stage analysis and source code">
+            <section class="fridge-trace" id="fridge-trace" aria-labelledby="fridge-trace-title" hidden>
+              <div class="fridge-part-heading"><h4 id="fridge-trace-title">Stage analysis</h4></div>
+              <label class="omni-target" for="fridge-target-angle">Example door target <select id="fridge-target-angle"><option value="45">45°</option><option value="55">55°</option><option value="60" selected>60°</option><option value="65">65°</option><option value="70">70°</option></select></label>
+              <ol id="fridge-trace-steps" aria-label="Analysis progress"></ol>
+              <output id="fridge-trace-status" class="console-result" aria-live="polite">Run the stage to follow each Python operation and its geometry.</output>
+              <figure id="workbench-sensor-preview" class="workbench-sensor-preview" hidden>
+                <figcaption id="workbench-sensor-label"></figcaption>
+                <div class="workbench-sensor-media">
+                  <img id="workbench-sensor-frame" alt="Recorded RGB used for part segmentation" width="480" height="480">
+                </div>
+              </figure>
+              <div id="fridge-trace-output" hidden>
+                <div class="code-head"><span id="fridge-trace-source">Python</span><a id="fridge-trace-link">View source</a></div>
+                <div class="trace-block-heading"><strong id="fridge-trace-block"></strong><span id="fridge-trace-range"></span></div>
+                <pre id="fridge-trace-code" aria-label="Python trace with active code block"></pre>
               </div>
-            </figure>
-            <div id="fridge-trace-output" hidden>
-              <div class="code-head"><span id="fridge-trace-source">Python</span><a id="fridge-trace-link">View source</a></div>
-              <div class="trace-block-heading"><strong id="fridge-trace-block"></strong><span id="fridge-trace-range"></span></div>
-              <pre id="fridge-trace-code" aria-label="Python trace with active code block"></pre>
-            </div>
-          </section>
-          <details class="example-code omni-stage-source" id="omni-stage-source">
-            <summary>Stage source code</summary>
-            <div class="code-head"><label class="visually-hidden" for="omni-source-select">Code for this stage</label><select id="omni-source-select"></select><a id="omni-source-link">View source</a></div>
-            <p class="source-label" id="omni-source-kind"></p>
-            <pre><code id="omni-code"></code></pre>
-          </details>
+            </section>
+            <details class="example-code omni-stage-source" id="omni-stage-source">
+              <summary>Stage source code</summary>
+              <div class="code-head"><label class="visually-hidden" for="omni-source-select">Code for this stage</label><select id="omni-source-select"></select><a id="omni-source-link">View source</a></div>
+              <p class="source-label" id="omni-source-kind"></p>
+              <pre><code id="omni-code"></code></pre>
+            </details>
+            <details class="example-code omni-stage-source workbench-notes">
+              <summary>Notes and sources</summary>
+              <div class="workbench-notes-content">
+                <p id="omni-instruction"></p>
+                <div class="relation-card">
+                  <div id="omni-parts" class="part-chips"></div>
+                  <p id="omni-relation"></p>
+                </div>
+                <section class="fridge-constraints" id="fridge-constraints" aria-label="Geometric constraints" hidden></section>
+                <p id="fridge-path-note" class="source-label" hidden>Live solve on example cabinet geometry. The 3D execution follows this run’s waypoints at illustrative speeds. <span id="workbench-fetch-credit"><a href="https://github.com/fetchrobotics/fetch_ros/tree/d22b98f6c21577895f4d2e3a8bd54e329083732b/fetch_description">Fetch Robotics’ gripper meshes</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>).</span> <span id="workbench-fanuc-credit" hidden><a href="assets/workbench/fanuc-pour/fanuc-meshes-license.txt">FANUC mesh license</a>.</span></p>
+                <p id="omni-record-note" class="provenance">Stage boundaries follow the published RGB footage. The release includes the shared runner, geometry parser and prompt examples. It references separate per-task scene files and generated constraint caches for these four tasks.</p>
+                <div class="resource-links"><a href="https://arxiv.org/html/2501.09783v1">Paper protocol</a><a id="workbench-runner" href="https://github.com/CUHKWilliam/GeoManip-release/tree/release/geomanip-demo/omnigibson_experiment">Released runner</a></div>
+              </div>
+            </details>
+          </div>
         </div>
       </div>
-      <p id="omni-record-note" class="provenance">Stage boundaries follow the published RGB footage. The release includes the shared runner, geometry parser and prompt examples. It references separate per-task scene files and generated constraint caches for these four tasks.</p>
-      <div class="resource-links"><a href="https://arxiv.org/html/2501.09783v1">Paper protocol</a><a id="workbench-runner" href="https://github.com/CUHKWilliam/GeoManip-release/tree/release/geomanip-demo/omnigibson_experiment">Released runner</a></div>
       </div>
       </div></div>
     </section>

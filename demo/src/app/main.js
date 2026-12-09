@@ -1,7 +1,7 @@
 import { fridgeConstraints, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=9";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=8";
-import { configureRun, load3D, prepareSolver } from "./run-controller.js?v=16";
+import { configureRun, load3D, prepareSolver } from "./run-controller.js?v=17";
 import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=8";
 
 const $ = (id) => document.getElementById(id);
@@ -97,13 +97,21 @@ function presentPhase(index, resetRgb = false) {
   $("omni-relation").textContent = phase.note;
   showStageConstraints(phase.close || phase.hold ? null : phase.geometry, index);
   showStageCosts(phase, index);
+  $("workbench-analysis").scrollTop = 0;
   $("omni-code").parentElement.classList.toggle("fridge-stage-code", active.id === "fridge");
   $("omni-parts").replaceChildren(...phase.parts.map((part) => {
     const span = document.createElement("span");
     span.textContent = part;
     return span;
   }));
-  [...$("omni-stages").children].forEach((button, i) => button.setAttribute("aria-pressed", i === index));
+  const strip = $("omni-stages");
+  const buttons = [...strip.children];
+  buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === index));
+  if (strip.scrollWidth > strip.clientWidth) {
+    const selected = buttons[index].getBoundingClientRect();
+    const visible = strip.getBoundingClientRect();
+    strip.scrollLeft += Math.min(0, selected.left - visible.left) + Math.max(0, selected.right - visible.right);
+  }
   selector.replaceChildren(...phase.code.map((key) => {
     const option = document.createElement("option");
     option.value = key;

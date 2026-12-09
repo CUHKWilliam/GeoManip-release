@@ -290,8 +290,8 @@
 @media (max-width: 900px) {
   .omni-grid { grid-template-columns: minmax(0, 1fr); }
   .omni-evidence { display: contents; }
-  .omni-grid .fridge-optimizer-view { order: 3; }
-  .omni-grid .omni-description { order: 2; }
+  .omni-grid .fridge-optimizer-view { order: 2; }
+  .omni-grid .omni-description { order: 3; }
   .omni-grid .omni-visuals { order: 1; min-width: 0; }
   .omni-grid .fridge-constraints { order: 4; margin-top: 0; }
   .omni-grid #fridge-path-note { order: 5; }
@@ -367,4 +367,188 @@
 
 @media (prefers-reduced-motion: reduce) {
   #simulation-workbench[data-loading] > #workbench-loading::before { animation: none; }
+}
+
+.workbench-notes-content { padding: 10px; }
+.workbench-notes-content .relation-card { margin-top: 4px; }
+
+@media (min-width: 1024px) and (min-height: 640px) {
+  .studio-section {
+    display: flex;
+    flex-direction: column;
+    height: calc(100svh - 16px);
+    padding-block: 12px;
+    scroll-margin-top: 8px;
+  }
+  .studio-section .anchor-target { top: -8px; }
+  .studio-section .section-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    margin: 0 0 10px;
+    scroll-margin-top: 8px;
+  }
+  .studio-section .section-heading h2 {
+    order: -1;
+    font-size: 1.5rem;
+    letter-spacing: -.035em;
+  }
+  .studio-section .section-heading .eyebrow { margin: 0; }
+  #omni-host,
+  #simulation-workbench {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+  #simulation-workbench { padding: 12px; }
+  #workbench-content {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template:
+      "tasks run" auto
+      "stages stages" auto
+      "panels panels" minmax(0, 1fr)
+      / auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  .omni-task-controls {
+    grid-area: tasks;
+    padding: 0;
+    border: 0;
+  }
+  .omni-picker { margin: 0; }
+  .omni-picker button { padding: 6px 9px; font-size: .82rem; }
+  .omni-run-bar {
+    grid-area: run;
+    min-width: 0;
+    margin: 0;
+    padding: 5px 8px;
+    gap: 6px 9px;
+  }
+  .omni-run-bar[data-running] { position: static; }
+  #fridge-trace-play { padding: 7px 10px; }
+  .omni-run-readout { flex-basis: 10rem; }
+  .omni-run-status { font-size: .78rem; }
+  .stage-strip { grid-area: stages; gap: 5px; padding: 0; }
+  .stage-strip button {
+    flex: 1 1 0;
+    align-content: start;
+    min-width: 0;
+    padding: 6px 7px;
+    overflow-wrap: anywhere;
+  }
+  .stage-strip button span { font-size: .68rem; }
+  .stage-strip button strong { font-size: .76rem; }
+
+  .studio-section .omni-grid {
+    grid-area: panels;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.08fr);
+    gap: 10px;
+    min-height: 0;
+    height: 100%;
+    align-items: stretch;
+  }
+  .omni-evidence { display: contents; }
+  .omni-visuals { min-width: 0; min-height: 0; }
+  #omni-rgb-viewer,
+  #fridge-optimizer-view {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  #omni-rgb-viewer { height: 100%; margin: 0; }
+  #omni-rgb-viewer > :not(.omni-rgb-media) { flex: 0 0 auto; }
+  #omni-rgb-viewer .fridge-views {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+    padding: 5px;
+  }
+  #omni-rgb-viewer .fridge-views button { padding: 4px 6px; font-size: .72rem; }
+  #omni-rgb-viewer .omni-rgb-media,
+  #omni-rgb-viewer:is([data-fridge], [data-fanuc]) .omni-rgb-media {
+    flex: 1 0 0;
+    width: 100%;
+    min-height: 160px;
+    max-height: none;
+    aspect-ratio: auto;
+  }
+  #omni-rgb-viewer #omni-rgb-frame {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: contain;
+  }
+  #fridge-part-frame { object-fit: contain; }
+  #fridge-optimizer-view { padding: 10px; }
+  #fridge-optimizer-view > :not(.fridge-path-viewport) { flex: 0 0 auto; }
+  #fridge-optimizer-view .fridge-part-heading {
+    gap: 4px 6px;
+    margin-bottom: 7px;
+  }
+  #fridge-optimizer-view .fridge-part-heading > span { display: none; }
+  .fridge-path-viewport {
+    flex: 1 0 0;
+    height: auto;
+    min-height: 150px;
+    max-height: 32vw;
+  }
+  .path-legend { gap: 4px 8px; font-size: .71rem; }
+
+  .studio-section .omni-description {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 10px;
+  }
+  .studio-section .omni-description h3 {
+    margin: 2px 0 0;
+    font-size: 1.05rem;
+    line-height: 1.2;
+  }
+  .studio-section .stage-costs {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 auto;
+    min-height: 0;
+    max-height: 45%;
+    margin: 0;
+  }
+  .stage-costs .code-head { min-height: 0; padding: 6px 10px; }
+  .stage-costs pre { min-height: 0; max-height: none; }
+  .workbench-analysis {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .studio-section .fridge-trace { margin: 0; padding: 8px; }
+  .studio-section #fridge-trace-steps li { padding: 5px 3px; font-size: .66rem; }
+  .studio-section #fridge-trace-code { max-height: 13rem; }
+}
+
+@media (max-width: 580px) {
+  .studio-section #omni-stages {
+    display: flex;
+    gap: 6px;
+    padding-block: 6px 8px;
+  }
+  .studio-section .stage-strip button {
+    flex: 0 0 8.25rem;
+    padding: 6px 8px;
+  }
 }

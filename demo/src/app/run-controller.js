@@ -695,7 +695,9 @@ async function runStages() {
   targetInput.disabled = true;
   preloadExecutionVideo(workbench?.video ?? "fridge/motion.mp4", run.signal);
   setPlaybackActive(true);
-  runBar.scrollIntoView({ block: "start" });
+  const studio = runBar.closest(".studio-section");
+  const singleScreen = matchMedia("(min-width: 1024px) and (min-height: 640px)").matches;
+  (singleScreen ? studio : runBar).scrollIntoView({ block: "start" });
   try {
     for (let index = 0; index < stages.length; index++) {
       const phase = stages[index];

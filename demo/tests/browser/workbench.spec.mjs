@@ -13,6 +13,19 @@ async function select(page, route, task) {
   await expect(page.locator("#fridge-trace-play")).toBeEnabled();
 }
 
+async function expectStudioInViewport(page) {
+  const panels = await page.evaluate(() => {
+    const selectors = ["#omni-picker", "#omni-stages", "#omni-run-bar", "#omni-rgb-viewer",
+      "#fridge-optimizer-view", "#stage-cost-functions", "#fridge-trace-steps"];
+    return Object.fromEntries(selectors.map(selector => {
+      const box = document.querySelector(selector).getBoundingClientRect();
+      return [selector, box.width > 0 && box.height > 0 && box.top >= -1 && box.bottom <= innerHeight + 1];
+    }));
+  });
+  for (const [selector, visible] of Object.entries(panels)) expect(visible, selector).toBe(true);
+}
+
+
 async function watchExecution(page) {
   await page.evaluate(() => {
     const video = document.getElementById("omni-execution-video");
@@ -53,7 +66,10 @@ async function watchExecution(page) {
       const evidence = window.workbenchEvidence;
       const proposalView = document.getElementById("fridge-run-proposals");
       if (!rgbPanel.hidden && !optimizer.hidden) {
-        evidence.rgbAfter3D ||= rgbPanel.getBoundingClientRect().top >= optimizer.getBoundingClientRect().top;
+        const rgbPosition = rgbPanel.getBoundingClientRect();
+        const optimizerPosition = optimizer.getBoundingClientRect();
+        evidence.rgbAfter3D ||= rgbPosition.top > optimizerPosition.top + 1 ||
+          (Math.abs(rgbPosition.top - optimizerPosition.top) <= 1 && rgbPosition.left > optimizerPosition.left + 1);
       }
       const penGrip = geometryState.textContent.match(/jaw motion to pen axis: (\d+\.\d+)°/);
       if (penGrip && !evidence.penGripAngles.includes(penGrip[1])) evidence.penGripAngles.push(penGrip[1]);
@@ -97,6 +113,7 @@ for (const [route, task, stages] of cases) {
     await select(page, route, task);
     await expect(page.locator("#omni-execution-video")).not.toHaveAttribute("controls", "");
     if (task === "fanuc-pour") {
+      await expectStudioInViewport(page);
       await expect(page.locator("#omni-picker button")).toHaveCount(4);
       await expect(page.getByRole("link", { name: "Meta-World", exact: true })).toHaveCount(0);
       await expect(page.locator("#fridge-optimizer-view h4")).toHaveText("Live 3D execution");
@@ -107,6 +124,7 @@ for (const [route, task, stages] of cases) {
     await watchExecution(page);
     const runAllLabel = "Run all stages";
     await page.getByRole("button", { name: runAllLabel, exact: true }).click();
+    if (task === "fanuc-pour") await expectStudioInViewport(page);
     await expect(page.locator("#fridge-trace-status")).toContainText(`Completed ${stages} stages.`, { timeout: 57_000 });
     await expect(page.locator("#omni-stage-time")).toHaveText(`Stage ${stages} of ${stages}`);
     await expect(page.getByRole("button", { name: runAllLabel, exact: true })).toBeEnabled();
