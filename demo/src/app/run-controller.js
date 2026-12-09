@@ -150,10 +150,10 @@ function paint(model = {}) {
   });
 }
 
-function load3D() {
+export function load3D() {
   if (optimizerModule) return optimizerModule;
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule = import("../views/trajectory-view.js?v=13").then(({ createOptimizerView }) => {
+  optimizerModule = import("../views/trajectory-view.js?v=14").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);
@@ -318,10 +318,11 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
   await load3D();
   signal.throwIfAborted();
   const poses = plan.solution;
-  const times = [0];
+  const fanucMotion = workbench?.fixture.fanucScene?.stages[stage.id];
+  const times = fanucMotion?.times ?? [0];
   // The released process_path supplies poses without timestamps. Pace the
-  // browser view by translation and orientation change between those poses.
-  for (let i = 1; i < poses.length; i++) {
+  // browser view by translation and orientation change when no drive timing was recorded.
+  for (let i = 1; !fanucMotion && i < poses.length; i++) {
     const a = poses[i - 1];
     const b = poses[i];
     const distance = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
@@ -333,10 +334,10 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
   let segment = 0;
   let previousWaypoint = 0;
   let rgbIndex = -1;
-  function showMotion(elapsed) {
+  function showMotion(elapsed, recordingTime = elapsed) {
     while (segment < poses.length - 2 && elapsed >= times[segment + 1]) segment++;
     const remaining = times[segment + 1] - times[segment];
-    const position = remaining ? segment + (elapsed - times[segment]) / remaining : 0;
+    const position = remaining ? segment + Math.max(0, elapsed - times[segment]) / remaining : 0;
     const reached = elapsed === duration ? poses.length : segment + 1;
     if (previousWaypoint !== reached) {
       previousWaypoint = reached;
@@ -353,6 +354,7 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
       }
     }
     paint({ solution: plan, cursor, followHinge: opensDoor,
+      ...(fanucMotion && { fanucPose: { stage: stage.id, elapsed: recordingTime } }),
       closing: cursor > .8 ? closing : world.closing });
   }
   showMotion(0);
@@ -364,13 +366,15 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
     // Some recordings hold the endpoint after the arm has stopped.
     const span = motion[1] - motion[0];
     const activeSpan = (stage.pathEndAt ?? motion[1]) - motion[0];
-    const playbackDuration = workbench?.platform === "fanuc" ? span * 1000 : duration || 450;
+    const playbackDuration = fanucMotion ? span * 1000 : duration || 450;
     const scale = duration ? duration / playbackDuration * span / activeSpan : 1;
-    const draw = scale === 1 ? showMotion : (elapsed) => showMotion(Math.min(duration, elapsed * scale));
+    const draw = fanucMotion ? (elapsed) => showMotion(Math.min(duration, elapsed), elapsed) :
+      scale === 1 ? showMotion : (elapsed) => showMotion(Math.min(duration, elapsed * scale));
     await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, playbackDuration, signal, draw,
       workbench?.maxPlaybackRate);
   } else if (duration) await animateMotion(duration, signal, showMotion);
-  world = { ...world, pose: poses.at(-1).slice(0, 7), angle, closing };
+  world = { ...world, pose: poses.at(-1).slice(0, 7), angle, closing,
+    ...(fanucMotion && { fanucPose: { stage: stage.id, elapsed: Infinity } }) };
   paint({ solution: plan });
 }
 

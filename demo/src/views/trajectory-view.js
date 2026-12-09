@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createFanucScene } from "./fanuc-scene.js";
 import { OrbitControls } from "../vendor/three/OrbitControls.js";
 import { STLLoader } from "../vendor/three/STLLoader.js";
 
@@ -195,7 +196,11 @@ function workbenchGeometry(scene, fixture) {
   const moving = new THREE.Group();
   const material = (color) => new THREE.MeshStandardMaterial({ color, roughness: .7 });
   scene.add(root);
-  if (fixture.trajectoryOnly) return { root, moving, pivot: fixture.pivot, sensor: true, trajectoryOnly: true };
+  if (fixture.fanucScene) {
+    const showFanucPose = createFanucScene(root, fixture.fanucScene, fixture.coordinates);
+    showFanucPose({});
+    return { root, pivot: fixture.pivot, sensor: true, showFanucPose };
+  }
   if (fixture.cloud) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute("position", new THREE.Float32BufferAttribute(fixture.cloud.flat(), 3));
@@ -330,10 +335,9 @@ export function createOptimizerView(viewport) {
   const reset = () => {
     const target = workbench ? new THREE.Vector3(...workbench.pivot) : viewTarget;
     // Show the blade face from the knife side of the gripper.
-    const orbitOffset = fixtureId === "carrot" ? new THREE.Vector3(-1.08, -.78, 1.42) :
-      viewPosition.clone().sub(viewTarget);
-    if (workbench?.trajectoryOnly) orbitOffset.multiplyScalar(.60);
-    else if (workbench && !workbench.sensor) orbitOffset.multiplyScalar(.72);
+    const orbitOffset = workbench?.showFanucPose ? new THREE.Vector3(-1.06, -.92, .90) :
+      fixtureId === "carrot" ? new THREE.Vector3(-1.08, -.78, 1.42) : viewPosition.clone().sub(viewTarget);
+    if (workbench && !workbench.sensor) orbitOffset.multiplyScalar(.72);
     camera.position.copy(target).add(orbitOffset);
     controls.target.copy(target);
     controls.update();
@@ -354,7 +358,7 @@ export function createOptimizerView(viewport) {
   hand.scale.setScalar(.025);
   hand.visible = false;
   scene.add(hand);
-  return { reset, show: ({ trial, solution, cursor, pose, closing, penPlacement, angle, candidateAngle, followHinge, focus, fixture, orientationGuide }) => {
+  return { reset, show: ({ trial, solution, cursor, pose, closing, penPlacement, fanucPose, angle, candidateAngle, followHinge, focus, fixture, orientationGuide }) => {
     const nextFixture = fixture?.id ?? "fridge";
     if (nextFixture !== fixtureId) {
       fixtureId = nextFixture;
@@ -418,7 +422,7 @@ export function createOptimizerView(viewport) {
       gripper.pose.quaternion.copy(orientationFrom).multiply(gripperOffset);
     }
     gripper.setGap(closing, handleWidth ? handleWidth / 2 + innerPadOffset : undefined);
-    hand.visible = Boolean(pose && workbench?.sensor);
+    hand.visible = Boolean(pose && workbench?.sensor && !workbench.showFanucPose);
     if (hand.visible) hand.position.copy(gripper.pose.position);
     if (workbench?.rest) {
       if (penPlacement) {
@@ -441,7 +445,7 @@ export function createOptimizerView(viewport) {
       workbench.penAxis.setDirection(positionTo.fromArray(fixture.directions["pen axis"])
         .applyQuaternion(workbench.moving.quaternion));
     }
-    let geometryLabel = "";
+    let geometryLabel = workbench?.showFanucPose?.(fanucPose ?? {}) ?? "";
     if (fixture?.id === "typing") {
       geometryLabel = closing >= .99 ? "Gripper closed" : closing > 0 ? "Gripper closing" : "Gripper open";
       const { size, travel } = fixture.keycap;

@@ -9,7 +9,11 @@ async function read(path) {
 export function loadWorkbench(task, platform) {
   if (!dataCache.has(task.id)) {
     dataCache.set(task.id, (async () => {
-      if (platform === "meta" || task.platform === "fanuc") return read(`${task.id}/task.json`);
+      if (task.platform === "fanuc") {
+        const [data, fanucScene] = await Promise.all([read(`${task.id}/task.json`), read(`${task.id}/scene.json`)]);
+        return { ...data, fixture: { ...data.fixture, fanucScene, coordinates: data.source } };
+      }
+      if (platform === "meta") return read(`${task.id}/task.json`);
       const [vision, costs] = await Promise.all([read(`${task.id}/vision.json`), read(`${task.id}/costs.json`)]);
       const stages = task.phases.map((phase, index) => ({ ...phase, motion: vision.motion[index],
         programs: costs.costs[index], action: phase.action ?? (index === 0 ? (task.id === "typing" ? "close" : "grasp") : undefined) }));

@@ -89,6 +89,11 @@ for (const [route, task, stages] of cases) {
     page.on("pageerror", error => errors.push(error.message));
     await select(page, route, task);
     await expect(page.locator("#omni-execution-video")).not.toHaveAttribute("controls", "");
+    if (task === "fanuc-pour") {
+      await expect(page.locator("#fridge-optimizer-view h4")).toHaveText("Live 3D execution");
+      await expect(page.locator("#fridge-path-viewport canvas")).toBeVisible();
+      await expect(page.locator("#fridge-geometry-state")).toHaveText("Gripper open");
+    }
     if (task === "fridge") await page.locator("#fridge-target-angle").selectOption("65");
     await watchExecution(page);
     const runAllLabel = "Run all stages";
@@ -135,6 +140,9 @@ for (const [route, task, stages] of cases) {
       await expect(page.locator("#omni-frame-label")).toContainText("Isaac Sim recording");
       await expect(page.locator("#fridge-trace-status")).toContainText("Reproduced 6 TCP waypoints");
       await expect(page.locator("#omni-record-note")).toContainText("543 water particles");
+      await expect(page.locator("#fridge-geometry-state")).toHaveText("Cup grasped · tilt 0°");
+      await page.locator("#omni-stages button").nth(4).click();
+      await expect(page.locator("#fridge-geometry-state")).toHaveText("Cup grasped · tilt 105°");
     }
     if (task === "pen") {
       expect(evidence.sawSeparateSensor).toBe(true);
@@ -159,7 +167,7 @@ for (const [route, task, stages] of cases) {
 test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
   let release3D;
   const waitFor3D = new Promise(resolve => { release3D = resolve; });
-  await page.route("**/views/trajectory-view.js?v=13", async route => {
+  await page.route("**/views/trajectory-view.js?v=14", async route => {
     await waitFor3D;
     await route.continue();
   });
@@ -216,4 +224,29 @@ test("task switching clears a pending run and restores the fridge candidate pick
   await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(9);
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(overflow).toBe(0);
+});
+
+test("loading covers the workbench until the selected task's first frame is decoded", async ({ page }) => {
+  let releaseFrame;
+  const frameReady = new Promise(resolve => { releaseFrame = resolve; });
+  await page.route("**/fanuc-pour/phase-0.webp", async route => {
+    await frameReady;
+    await route.continue();
+  });
+  const loading = page.locator("#workbench-loading");
+  const content = page.locator("#workbench-content");
+  await page.goto("#omnigibson");
+  await page.locator('#omni-picker button[data-id="fanuc-pour"]').click();
+  try {
+    await expect(loading).toHaveText("Loading…");
+    await expect(loading).toHaveCSS("background-color", "rgb(225, 227, 230)");
+    await expect(content).toHaveAttribute("inert", "");
+    await expect(content).toHaveAttribute("aria-busy", "true");
+  } finally {
+    releaseFrame();
+  }
+  await expect(loading).toBeHidden();
+  await expect(content).not.toHaveAttribute("inert", "");
+  await expect(content).toHaveAttribute("aria-busy", "false");
+  await expect(page.locator("#fridge-trace-play")).toBeEnabled();
 });

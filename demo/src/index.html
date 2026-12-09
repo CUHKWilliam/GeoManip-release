@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js?v=14"></script>
-  <link rel="stylesheet" href="styles/workbench.css?v=7">
+  <script type="module" src="app/main.js?v=15"></script>
+  <link rel="stylesheet" href="styles/workbench.css?v=8">
 </head>
 <body>
   <header class="site-header">
@@ -47,8 +47,9 @@
         <p>Inspect the parts, cost functions, and solver output for a selected stage alongside its RGB reference frame.</p>
       </div>
       <a id="omni-open" href="#omnigibson" hidden>Open the OmniGibson workbench</a>
-      <div id="omni-host"><div id="simulation-workbench">
-      <p id="workbench-loading" role="status" hidden></p>
+      <div id="omni-host"><div id="simulation-workbench" data-loading>
+      <p id="workbench-loading" role="status">Loading…</p>
+      <div id="workbench-content" aria-busy="true" inert>
       <div class="omni-task-controls"><div class="omni-picker" id="omni-picker" role="group" aria-label="OmniGibson task"></div>
       </div>
       <div class="stage-strip" id="omni-stages" role="group" aria-label="OmniGibson stages"></div>
@@ -116,7 +117,7 @@
               <button id="fridge-path-solved" class="stage-replay" type="button">Show solved path</button>
             </div>
           </section>
-          <p id="fridge-path-note" class="source-label" hidden>Live solve on example cabinet geometry. The 3D execution follows this run’s waypoints at illustrative speeds. <span id="workbench-fetch-credit"><a href="https://github.com/fetchrobotics/fetch_ros/tree/d22b98f6c21577895f4d2e3a8bd54e329083732b/fetch_description">Fetch Robotics’ gripper meshes</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>).</span></p>
+          <p id="fridge-path-note" class="source-label" hidden>Live solve on example cabinet geometry. The 3D execution follows this run’s waypoints at illustrative speeds. <span id="workbench-fetch-credit"><a href="https://github.com/fetchrobotics/fetch_ros/tree/d22b98f6c21577895f4d2e3a8bd54e329083732b/fetch_description">Fetch Robotics’ gripper meshes</a> (<a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>).</span> <span id="workbench-fanuc-credit" hidden><a href="assets/workbench/fanuc-pour/fanuc-meshes-license.txt">FANUC mesh license</a>.</span></p>
           <section class="fridge-constraints" id="fridge-constraints" aria-label="Geometric constraints" hidden></section>
         </div>
         <div class="omni-description">
@@ -154,6 +155,7 @@
       </div>
       <p id="omni-record-note" class="provenance">Stage boundaries follow the published RGB footage. The release includes the shared runner, geometry parser and prompt examples. It references separate per-task scene files and generated constraint caches for these four tasks.</p>
       <div class="resource-links"><a href="https://arxiv.org/html/2501.09783v1">Paper protocol</a><a id="workbench-runner" href="https://github.com/CUHKWilliam/GeoManip-release/tree/release/geomanip-demo/omnigibson_experiment">Released runner</a></div>
+      </div>
       </div></div>
     </section>
 
