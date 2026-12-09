@@ -4,6 +4,47 @@
 .omni-picker { margin-bottom: 14px; }
 .omni-task-controls { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 8px; scroll-margin-top: 12px; }
 .omni-run-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.omni-run-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-block: 8px 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface, var(--panel));
+  scroll-margin-top: 8px;
+}
+.omni-run-bar[data-running] { position: sticky; top: 8px; z-index: 5; }
+.omni-run-readout {
+  display: flex;
+  flex: 1 1 15rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+.omni-run-status { min-width: 0; margin: 0; font-size: .86rem; line-height: 1.35; }
+.omni-run-status strong, .omni-run-status span { display: block; }
+.omni-run-status span { color: var(--muted); }
+.omni-run-elapsed { color: var(--muted); font: .76rem var(--mono); white-space: nowrap; }
+.omni-run-bar:not([data-running]) .omni-run-elapsed { display: none; }
+.omni-run-bar[data-running] .omni-run-readout::before {
+  content: "";
+  flex: 0 0 12px;
+  height: 12px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: omni-run-spin .9s linear infinite;
+}
+.omni-run-bar[data-running] .omni-run-status { flex: 1; }
+@keyframes omni-run-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .omni-run-bar[data-running] .omni-run-readout::before { animation: none; }
+}
+
 .stage-strip button[data-complete] span::after { content: " ✓"; color: var(--accent); }
 #fridge-trace-play { min-width: 72px; color: var(--accent); border-color: #799951; background: #26352a; font-weight: 600; }
 .omni-picker button, .inspect-actions button, .search-control button {
@@ -253,7 +294,6 @@
   .omni-grid #fridge-trace-code { height: clamp(8rem, 26vh, 14rem); }
 }
 @media (max-width: 580px) {
-  .omni-task-controls .omni-run-actions { flex-basis: 100%; }
   #omni-stages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .fridge-trace .code-head { align-items: start; }
   .fridge-views { grid-template-columns: repeat(3, minmax(0, 1fr)); }

@@ -9,8 +9,8 @@
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js?v=7"></script>
-  <link rel="stylesheet" href="styles/workbench.css?v=4">
+  <script type="module" src="app/main.js?v=8"></script>
+  <link rel="stylesheet" href="styles/workbench.css?v=5">
 </head>
 <body>
   <header class="site-header">
@@ -50,12 +50,18 @@
       <div id="omni-host"><div id="simulation-workbench">
       <p id="workbench-loading" role="status" hidden></p>
       <div class="omni-task-controls"><div class="omni-picker" id="omni-picker" role="group" aria-label="OmniGibson task"></div>
+      </div>
+      <div class="stage-strip" id="omni-stages" role="group" aria-label="OmniGibson stages"></div>
+      <div class="omni-run-bar" id="omni-run-bar" hidden>
         <div class="omni-run-actions">
           <button type="button" id="fridge-trace-play" class="stage-replay" hidden>Run</button>
           <button type="button" id="fridge-trace-step" class="stage-replay" hidden>Run stage 1</button>
         </div>
+        <div class="omni-run-readout" id="omni-run-readout" hidden>
+          <p class="omni-run-status" role="status"><strong id="omni-run-stage"></strong><span id="omni-run-activity"></span></p>
+          <span id="omni-run-elapsed" class="omni-run-elapsed" aria-hidden="true"></span>
+        </div>
       </div>
-      <div class="stage-strip" id="omni-stages" role="group" aria-label="OmniGibson stages"></div>
       <div class="paired-stage omni-grid">
         <div class="omni-evidence">
           <div class="omni-visuals">

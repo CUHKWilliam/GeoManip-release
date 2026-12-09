@@ -6,6 +6,11 @@ import { compareFridgeProposals, drawHingeResult, focusFridgeParts, followExecut
 
 const $ = (id) => document.getElementById(id);
 const evaluate = createPythonClient();
+const runBar = $("omni-run-bar");
+const runReadout = $("omni-run-readout");
+const runStage = $("omni-run-stage");
+const runActivity = $("omni-run-activity");
+const runElapsed = $("omni-run-elapsed");
 const runButton = $("fridge-trace-play");
 const stepButton = $("fridge-trace-step");
 const stageStrip = $("omni-stages");
@@ -32,6 +37,7 @@ let workbench;
 let sources;
 let repository;
 let activeRun;
+let elapsedTimer;
 let shownSource;
 let lineIndex;
 let activeBlock;
@@ -60,6 +66,11 @@ function setProgress(index) {
     if (i === index) step.setAttribute("aria-current", "step");
     else step.removeAttribute("aria-current");
   }
+}
+
+function reportActivity(message, summary = message) {
+  status.value = message;
+  if (runActivity.textContent !== summary) runActivity.textContent = summary;
 }
 
 function showLine(key, number) {
@@ -186,6 +197,7 @@ function setStage(phase, startWorld = startPose()) {
   stage = phase;
   world = startWorld;
   $("fridge-trace").hidden = !stage;
+  runBar.hidden = !stage;
   runButton.hidden = !stage;
   runButton.disabled = !sources;
   optimizer.hidden = !stage;
@@ -219,6 +231,8 @@ function finishRun(run) {
   setSegmentation(false);
   setPlaybackActive(false);
   activeRun = undefined;
+  clearInterval(elapsedTimer);
+  runBar.removeAttribute("data-running");
   runButton.textContent = "Run";
   targetInput.disabled = false;
   updateStageControls();
@@ -233,12 +247,14 @@ function stopRun() {
   if (!activeRun) return;
   activeRun.abort();
   finishRun(activeRun);
-  status.value = "Analysis stopped.";
+  runStage.textContent = `Stopped · Stage ${stages.indexOf(stage) + 1} of ${stages.length}`;
+  reportActivity("Analysis stopped.", "");
 }
 
 export function configureRun(phases, index, availableSources, urls, updateStage, frames = [], taskWorkbench) {
   stopRun();
   if (stages !== phases) {
+    runReadout.hidden = true;
     results.clear();
     nextStage = 0;
     plans = {};
@@ -309,6 +325,7 @@ function animateMotion(duration, signal, draw) {
 }
 
 async function followPath(plan, signal, opensDoor, angle, closing = world.closing) {
+  if (!optimizerView) reportActivity("Loading the 3D view…");
   await load3D();
   signal.throwIfAborted();
   const poses = plan.solution;
@@ -335,7 +352,8 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
     if (previousWaypoint !== reached) {
       previousWaypoint = reached;
       showWaypoint(reached, poses.length);
-      status.value = `Following the solved path · waypoint ${reached} of ${poses.length}`;
+      reportActivity(`Following the solved path · waypoint ${reached} of ${poses.length}`,
+        "Executing the solved path…");
     }
     const cursor = elapsed === duration ? 1 : position / Math.max(1, poses.length - 1);
     if (opensDoor && !stage.interval) {
@@ -351,6 +369,9 @@ async function followPath(plan, signal, opensDoor, angle, closing = world.closin
   showMotion(0);
   const motion = workbench ? [stage.motion[0].time, stage.gripAt ?? stage.motion.at(-1).time] : stage.interval;
   if (motion && motion[1] > motion[0]) {
+    reportActivity("Preparing synchronized RGB…");
+    // Report the first waypoint again when the clip is ready to play.
+    previousWaypoint = 0;
     await followExecutionVideo(workbench?.video ?? "fridge/motion.mp4", ...motion, duration || 450, signal, showMotion);
   } else if (duration) await animateMotion(duration, signal, showMotion);
   world = { ...world, pose: poses.at(-1).slice(0, 7), angle, closing };
@@ -365,22 +386,24 @@ async function inspectWorkbenchParts(run) {
     for (const part of workbench.perception.parts) {
       if (part.candidates) {
         showStatement("parser", "masks_dict = self.mask_generator.generate");
-        status.value = `Recorded SAM box prompts · ${part.label}`;
+        reportActivity(`Recorded SAM box prompts · ${part.label}`, `Comparing mask proposals · ${part.label}`);
         await rankProposals(part.candidates, part.label, part.selected, signal, animateMotion, () => {
           showStatement("parser", "reply1 = query_vlm_model");
           status.value = "Demo ranks candidates by annotated IoU. The released workflow queries a VLM.";
         });
         showStatement(workbench.platform === "meta" ? "mw_register" : "segment", "mask = self.segment(");
         if (part.samOverlay && !part.samManual) {
-          status.value = "Selected SAM proposal. The recorded planner uses its registered instance mask.";
+          reportActivity("Selected SAM proposal. The recorded planner uses its registered instance mask.",
+            `Revealing the selected mask · ${part.label}`);
           await revealWorkbenchMask({ ...part, label: `SAM · ${part.label}`, overlay: part.samOverlay }, signal, animateMotion);
         }
       }
       if (part.program) {
         showStatement("mw_register", "mask = self.segment(");
-        status.value = `Recorded MuJoCo instance mask · ${part.label}`;
+        reportActivity(`Recorded MuJoCo instance mask · ${part.label}`, `Showing the instance mask · ${part.label}`);
         await revealWorkbenchMask({ ...part, overlay: part.rawOverlay }, signal, animateMotion);
         showLine(part.program.key, 1);
+        reportActivity(`Refining the mask in Python · ${part.label}`);
         const result = await evaluate({ type: "mask", source: part.source, width: 320, height: 240,
           runs: part.runs }, { signal });
         if (result.pixels !== part.pixels) throw new Error(`Refinement differed from the captured ${part.label} mask.`);
@@ -397,7 +420,7 @@ async function actuateGripper(closing, signal, plan) {
   const start = world.closing;
   const duration = 320;
   const model = plan ? { solution: plan, cursor: 1 } : {};
-  status.value = closing ? "Closing the gripper…" : "Opening the gripper…";
+  reportActivity(closing ? "Closing the gripper…" : "Opening the gripper…");
   const draw = (elapsed) => paint({ ...model, closing: start + (closing - start) * elapsed / duration });
   if (stage.gripAt !== undefined) {
     setProgress(4);
@@ -425,25 +448,27 @@ async function analyzeWorkbenchStage(run) {
     setProgress(1);
     showLine(program.key, 1);
     const evaluatingCost = `Evaluating ${program.name} in Python…`;
-    status.value = evaluatingCost;
+    reportActivity(evaluatingCost, "Evaluating geometric constraints…");
     result = await evaluate({ type: "workbench-goal", platform: workbench.platform,
       fixture: workbench.fixture, record: stage.record && { ...stage.record, action: stage.action },
       measured: stage.measured, start, program }, {
       signal,
       onProgress: ({ phase }) => {
-        if (phase === "loading-scipy") status.value = "Loading the browser solver for the first run…";
-        if (phase === "solving") status.value = evaluatingCost;
+        if (phase === "loading-scipy") reportActivity("Loading the browser solver for the first run…");
+        if (phase === "solving") reportActivity(evaluatingCost, "Evaluating geometric constraints…");
       },
     });
     signal.throwIfAborted();
     setProgress(2);
     showStatement("path_solver", "opt_result = minimize");
-    status.value = `Subgoal cost ${result.value.toFixed(4)} · solving waypoints…`;
+    reportActivity(`Subgoal cost ${result.value.toFixed(4)} · solving waypoints…`, "Solving waypoints…");
     const leg = await evaluate({ type: "workbench-path", stage: "workbench", platform: workbench.platform, start, goal: result.goal,
       parts: stage.record?.snapshots.latest, moving: stage.record?.moving,
       pathSource: stage.pathProgram?.source, pathName: stage.pathProgram?.name }, {
       signal,
-      onProgress: ({ candidate }) => {
+      onProgress: ({ candidate, phase }) => {
+        if (phase === "loading-scipy") reportActivity("Loading the browser solver for the first run…");
+        if (phase === "solving") reportActivity("Solving waypoints…");
         if (!candidate) return;
         if (stage.pathProgram) showLine(stage.pathProgram.key, 1);
         else showStatement("path_obj", "poses_quat, num_poses =");
@@ -469,6 +494,7 @@ async function analyzeWorkbenchStage(run) {
   if (reconstructed && world.closing !== closing) {
     await actuateGripper(closing, signal, plan);
   }
+  reportActivity("Updating the final RGB frame…");
   await showExecutedBoundary(stage.motion.at(-1), signal);
   signal.throwIfAborted();
   setProgress(progress.children.length);
@@ -484,9 +510,10 @@ async function analyzeStage(run, plans, targetAngle) {
   if (workbench) return analyzeWorkbenchStage(run);
   if (stage.close) {
     showStatement("grasp_action", "self.env.get_gripper_close_action()");
+    if (!optimizerView) reportActivity("Loading the 3D view…");
     await load3D();
     signal.throwIfAborted();
-    status.value = "Closing the fingers across the handle at the reached pose…";
+    reportActivity("Closing the fingers across the handle at the reached pose…", "Closing the gripper…");
     setProgress(1);
     await followExecutionVideo("fridge/motion.mp4", ...stage.interval, 460, signal,
       (elapsed) => paint({ closing: elapsed / 460, focus: "handle" }));
@@ -511,13 +538,13 @@ async function analyzeStage(run, plans, targetAngle) {
     if (grasp) {
       for (const [part, target] of [["door", "door panel"], ["handle", "handle"]]) {
         showStatement("parser", "masks_dict = self.mask_generator.generate");
-        status.value = `Recorded SAM proposals · target: ${target}`;
+        reportActivity(`Recorded SAM proposals · target: ${target}`, `Comparing mask proposals · ${target}`);
         await compareFridgeProposals(part, signal, animateMotion, () => {
           showStatement("parser", "reply1 = query_vlm_model");
           status.value = `Released VLM selection step · demo ranks each proposal by IoU with the annotated ${target}.`;
         });
         showStatement("segment", "mask = self.segment(");
-        status.value = `Revealing the selected ${target} mask`;
+        reportActivity(`Revealing the selected ${target} mask`);
         await revealFridgeMask(part, signal, animateMotion);
       }
     } else {
@@ -525,14 +552,14 @@ async function analyzeStage(run, plans, targetAngle) {
         const image = new Image();
         image.src = `assets/${asset}`;
       }
-      status.value = "Segmenting the hinge · using the selected door mask";
+      reportActivity("Segmenting the hinge · using the selected door mask", "Finding the hinge…");
       const input = await hingeSegmentationInput(sources.hinge_mask.source);
       await revealFridgeMask("door", signal, animateMotion);
-      status.value = "Extracting the hinge edge in Python…";
+      reportActivity("Extracting the hinge edge in Python…");
       const mask = await evaluate(input, { signal, onProgress: ({ key, line }) => showLine(key, line) });
       signal.throwIfAborted();
       showStatement("hinge_mask", "mask_output[i, rightmost_index] = True");
-      status.value = `Revealing the hinge mask · ${mask.pixels} pixels`;
+      reportActivity(`Revealing the hinge mask · ${mask.pixels} pixels`, "Revealing the hinge mask…");
       await drawHingeResult(mask, signal, animateMotion);
       paint({ focus: "hinge" });
     }
@@ -546,7 +573,7 @@ async function analyzeStage(run, plans, targetAngle) {
 
   restoreExecutionRGB();
   setProgress(1);
-  status.value = "Evaluating the geometric costs in Python…";
+  reportActivity("Evaluating the geometric costs in Python…", "Evaluating geometric constraints…");
   const angles = Array.from(new Set([0, 15, 30, 45, 60, 75, 90, targetAngle])).sort((a, b) => a - b);
   const costInput = grasp ? graspCostInput(sources.fridge_grasp.source) :
     { type: "door-template", source: stageCode("door"), pathSource: stageCode("fridge_hinge_path"),
@@ -566,14 +593,14 @@ async function analyzeStage(run, plans, targetAngle) {
   const angle = grasp ? 0 : angles[score.costs.indexOf(Math.min(...score.costs))];
   const mode = grasp ? "approach" : "open";
   const algorithm = grasp ? "dual annealing" : "SLSQP";
-  status.value = `Preparing ${algorithm}…`;
+  reportActivity(`Preparing ${algorithm}…`, "Solving waypoints…");
   paint();
   const plan = await evaluate({ type: "fridge-path", stage: mode, candidate: score.candidate,
     start: world.pose, angle, stageNumber: stageNumber(), pathSource: stageCode("fridge_hinge_path") }, {
     signal,
     onProgress: ({ candidate, phase }) => {
-      if (phase === "loading-scipy") status.value = "Loading SciPy for the first path solve…";
-      if (phase === "solving") status.value = `Starting live ${algorithm} in SciPy…`;
+      if (phase === "loading-scipy") reportActivity("Loading SciPy for the first path solve…", "Loading the browser solver…");
+      if (phase === "solving") reportActivity(`Starting live ${algorithm} in SciPy…`, "Solving waypoints…");
       if (!candidate) return;
       showStatement("path_obj", grasp ? "poses_quat, num_poses =" : "path_constraint_cost += np.clip");
       paint({ trial: candidate });
@@ -586,7 +613,7 @@ async function analyzeStage(run, plans, targetAngle) {
   showStatement("interpolation", "dense_path = spline_interpolate_poses");
   setProgress(3);
   paint({ solution: plan, cursor: 0 });
-  status.value = `Path solved · ${plan.solution.length} waypoints ready`;
+  reportActivity(`Path solved · ${plan.solution.length} waypoints ready`);
   await new Promise(requestAnimationFrame);
   signal.throwIfAborted();
   showStatement("queue", "self.env.execute_action(next_action");
@@ -621,33 +648,52 @@ async function runStages(singleStage) {
   const end = singleStage ? nextStage + 1 : stages.length;
   const target = Number(targetInput.value);
   runButton.textContent = "Stop";
+  runBar.setAttribute("data-running", "");
+  runReadout.hidden = false;
+  const startedAt = performance.now();
+  const tick = () => {
+    runElapsed.textContent = `${Math.floor((performance.now() - startedAt) / 1000)} s elapsed`;
+  };
+  tick();
+  elapsedTimer = setInterval(tick, 1000);
   targetInput.disabled = true;
   preloadExecutionVideo(workbench?.video ?? "fridge/motion.mp4", run.signal);
   setPlaybackActive(true);
-  if (!singleStage) grid.scrollIntoView({ block: "start" });
+  if (!singleStage) runBar.scrollIntoView({ block: "start" });
   try {
     for (let index = nextStage; index < end; index++) {
       const phase = stages[index];
       const before = index ? results.get(stages[index - 1]).after : startPose();
       presentStage(index, index === 0);
       setStage(phase, before);
+      runStage.textContent = `Running · Stage ${index + 1} of ${stages.length} · ${phase.title}`;
+      reportActivity("Preparing the stage…");
       await analyzeStage(run, plans, target);
       run.signal.throwIfAborted();
       status.value = `Stage ${index + 1} of ${stages.length} complete.\n${status.value}`;
       results.set(phase, { source: shownSource, line: lineIndex, plan: resolvedPlan,
         before, after: world, model: lastModel, status: status.value });
       nextStage = index + 1;
+      runActivity.textContent = "Stage complete.";
       updateStageControls();
       // Yield once so the completed stage is painted before advancing.
       await new Promise(requestAnimationFrame);
       run.signal.throwIfAborted();
     }
-    if (nextStage === stages.length) status.value = `Completed ${stages.length} stages.\n${status.value}`;
+    if (nextStage === stages.length) {
+      const completed = `Completed ${stages.length} stages.`;
+      runStage.textContent = completed;
+      reportActivity(`${completed}\n${status.value}`, "");
+    } else {
+      runStage.textContent = `Stage ${nextStage} of ${stages.length} complete.`;
+      runActivity.textContent = "";
+    }
   } catch (error) {
     if (!run.signal.aborted) {
       console.error("Workbench run stopped", error);
       status.dataset.error = "";
-      status.value = `Run stopped · ${String(error.message).trim().split("\n").at(-1)}`;
+      runStage.textContent = `Stage ${nextStage + 1} of ${stages.length}`;
+      reportActivity(`Run stopped · ${String(error.message).trim().split("\n").at(-1)}`);
     }
   } finally {
     finishRun(run);

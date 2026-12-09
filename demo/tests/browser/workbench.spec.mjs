@@ -16,10 +16,19 @@ async function watchExecution(page) {
   await page.evaluate(() => {
     const video = document.getElementById("omni-execution-video");
     window.workbenchEvidence = { proposals: false, unexpected: [], wrongOverlay: [], stages: [], steps: [],
-      timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [], keyStates: {} };
+      timestamps: {}, geometryAtStart: {}, rgbAfter3D: false, penGripAngles: [], keyStates: {},
+      runStages: [], runActivities: [] };
     const rgbPanel = document.getElementById("omni-rgb-viewer");
     const optimizer = document.getElementById("fridge-optimizer-view");
     const geometryState = document.getElementById("fridge-geometry-state");
+    const runStage = document.getElementById("omni-run-stage");
+    const runActivity = document.getElementById("omni-run-activity");
+    for (const [node, values] of [[runStage, window.workbenchEvidence.runStages],
+      [runActivity, window.workbenchEvidence.runActivities]]) {
+      new MutationObserver(() => {
+        if (node.textContent && !values.includes(node.textContent)) values.push(node.textContent);
+      }).observe(node, { childList: true });
+    }
     new MutationObserver(() => {
       const stage = document.getElementById("omni-stage-time").textContent;
       const geometry = geometryState.textContent;
@@ -73,6 +82,12 @@ for (const [route, task, stages] of cases) {
     expect(evidence.wrongOverlay).toEqual([]);
     const stageOrder = Array.from({ length: stages }, (_, index) => `Stage ${index + 1} of ${stages}`);
     expect(evidence.stages).toEqual(stageOrder);
+    expect(evidence.runStages.filter(label => label.startsWith("Running")).map(label => label.split(" · ")[1]))
+      .toEqual(stageOrder);
+    expect(evidence.runActivities).toContain("Solving waypoints…");
+    expect(evidence.runActivities).toContain("Executing the solved path…");
+    await expect(page.locator("#omni-run-stage")).toHaveText(`Completed ${stages} stages.`);
+    await expect(page.locator("#omni-run-elapsed")).toBeHidden();
     const rgbStages = task === "fridge" ? stageOrder.slice(0, -1) : stageOrder;
     expect(Object.keys(evidence.timestamps)).toEqual(rgbStages);
     expect(Object.values(evidence.timestamps).some(times => times.length >= 3)).toBe(true);
@@ -147,6 +162,11 @@ test("pen stage inspection keeps RGB at the last executed boundary", async ({ pa
   await page.getByRole("button", { name: "Run stage 1", exact: true }).click();
   try {
     await expect(page.locator("#fridge-trace-steps [aria-current]")).toHaveText("Follow solved path", { timeout: 25_000 });
+    await expect(page.locator("#omni-run-stage")).toHaveText("Running · Stage 1 of 4 · Locate and grasp the pen");
+    await expect(page.locator("#omni-run-activity")).toHaveText("Loading the 3D view…");
+    const elapsed = page.locator("#omni-run-elapsed");
+    const time = await elapsed.textContent();
+    await expect(elapsed).not.toHaveText(time, { timeout: 2500 });
     await expect(still).toHaveAttribute("src", /pen\/motion-0\.webp$/);
     await expect(clip).toBeHidden();
     await expect(page.locator("#fridge-path-viewport canvas")).toHaveCount(0);
@@ -175,7 +195,13 @@ test("task switching clears a pending run and restores the fridge candidate pick
   await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(18);
   await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(page.locator("#fridge-run-proposals")).toBeVisible();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await expect(page.locator("#omni-run-stage")).toHaveText("Stopped · Stage 1 of 4");
+  await expect(page.locator("#omni-run-elapsed")).toBeHidden();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(page.locator("#fridge-run-proposals")).toBeVisible();
   await page.locator('#omni-picker button[data-id="fridge"]').click();
+  await expect(page.locator("#omni-run-readout")).toBeHidden();
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   await candidates.click();
   await expect(page.locator("#fridge-candidate-picker option")).toHaveCount(9);
