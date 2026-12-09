@@ -30,7 +30,7 @@ Run the commands below from the checkout root.
 
 | Command | Result |
 | --- | --- |
-| `./run.sh demo` | Build and start the eight-task workbench. Open [OmniGibson](http://127.0.0.1:8765/#omnigibson) or [Meta-World](http://127.0.0.1:8765/#studio). |
+| `./run.sh demo` | Build and start the [interactive workbench](http://127.0.0.1:8765/#omnigibson) for OmniGibson and FANUC. |
 | `./run.sh check` | Check the shared Python code, asset references, and numerical solver regressions. |
 | `./run.sh verify` | Run the checks and the full Chrome suite with the checksum-verified Pyodide runtime. |
 | `./run.sh metaworld` | Prepare the native runtime, replay six reference tasks, and compare their constraint hashes, control steps, and success history. |

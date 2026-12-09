@@ -2,8 +2,7 @@ import { expect, test } from "@playwright/test";
 
 const cases = [
   ["#omnigibson", "fridge", 4], ["#omnigibson", "pen", 4], ["#omnigibson", "typing", 4],
-  ["#omnigibson", "fanuc-pour", 9], ["#studio", "shelf-place", 3], ["#studio", "button-top", 4],
-  ["#studio", "button-side", 4], ["#studio", "handle-press", 3],
+  ["#studio", "fanuc-pour", 9],
 ];
 
 async function select(page, route, task) {
@@ -90,6 +89,8 @@ for (const [route, task, stages] of cases) {
     await select(page, route, task);
     await expect(page.locator("#omni-execution-video")).not.toHaveAttribute("controls", "");
     if (task === "fanuc-pour") {
+      await expect(page.locator("#omni-picker button")).toHaveCount(4);
+      await expect(page.getByRole("link", { name: "Meta-World", exact: true })).toHaveCount(0);
       await expect(page.locator("#fridge-optimizer-view h4")).toHaveText("Live 3D execution");
       await expect(page.locator("#fridge-path-viewport canvas")).toBeVisible();
       await expect(page.locator("#fridge-geometry-state")).toHaveText("Gripper open");

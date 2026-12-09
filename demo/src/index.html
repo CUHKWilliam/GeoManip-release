@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b1116">
-  <meta name="description" content="Explore GeoManip and replay measured geometric manipulation in Meta-World.">
+  <meta name="description" content="Explore GeoManip with interactive OmniGibson and FANUC demonstrations.">
   <title>GeoManip · Demo Studio</title>
   <link rel="icon" type="image/png" href="assets/mark.png">
   <link rel="stylesheet" href="styles/site.css">
   <script type="importmap">{"imports":{"three":"./vendor/three/three.module.js"}}</script>
-  <script type="module" src="app/main.js?v=16"></script>
+  <script type="module" src="app/main.js?v=17"></script>
   <link rel="stylesheet" href="styles/workbench.css?v=8">
 </head>
 <body>
   <header class="site-header">
     <a class="wordmark" href="#top" aria-label="GeoManip home"><span class="brand-mark" aria-hidden="true"></span>GeoManip</a>
     <nav aria-label="Main">
-      <a href="#omnigibson">OmniGibson</a><a href="#studio">Meta-World</a><a href="#method">Method</a>
+      <a href="#omnigibson">Interactive Studio</a><a href="#method">Method</a>
     </nav>
     <a class="header-code" href="https://github.com/CUHKWilliam/GeoManip-release/tree/release/geomanip-demo">Source code</a>
   </header>
@@ -29,7 +29,7 @@
         <p class="hero-subtitle">Geometric constraints as a general interface for robot manipulation</p>
         <p class="authors">Weiliang Tang, Jia-Hui Pan, Yun-Hui Liu, Masayoshi Tomizuka, Li Erran Li, Chi-Wing Fu, Mingyu Ding</p>
         <div class="hero-links">
-          <a class="button primary" href="#omnigibson">Explore OmniGibson</a>
+          <a class="button primary" href="#omnigibson">Open Interactive Studio</a>
           <a class="button secondary" href="https://arxiv.org/abs/2501.09783">Read the paper</a>
           <a class="button secondary" href="https://github.com/CUHKWilliam/GeoManip-release/blob/release/geomanip-demo/README.md#quick-start">Run locally</a>
         </div>
@@ -41,18 +41,17 @@
     </section>
 
     <section class="section layout" id="omnigibson" aria-labelledby="omni-title">
-      <div class="section-heading">
+      <div class="section-heading" id="studio">
         <p class="eyebrow">OmniGibson &amp; Isaac Sim · GeoManip demonstrations</p>
         <h2 id="omni-title">Geometry in action</h2>
         <p>Inspect the parts, cost functions, and solver output for a selected stage alongside its RGB reference frame.</p>
       </div>
-      <a id="omni-open" href="#omnigibson" hidden>Open the OmniGibson workbench</a>
       <div id="omni-host"><div id="simulation-workbench" data-loading>
       <p id="workbench-loading" role="status">Loading…</p>
       <div id="workbench-content" aria-busy="true" inert>
-      <div class="omni-task-controls"><div class="omni-picker" id="omni-picker" role="group" aria-label="OmniGibson task"></div>
+      <div class="omni-task-controls"><div class="omni-picker" id="omni-picker" role="group" aria-label="OmniGibson and FANUC tasks"></div>
       </div>
-      <div class="stage-strip" id="omni-stages" role="group" aria-label="OmniGibson stages"></div>
+      <div class="stage-strip" id="omni-stages" role="group" aria-label="OmniGibson and FANUC stages"></div>
       <div class="omni-run-bar" id="omni-run-bar" hidden>
         <div class="omni-run-actions">
           <button type="button" id="fridge-trace-play" class="stage-replay" hidden>Run all stages</button>
@@ -157,16 +156,6 @@
       <div class="resource-links"><a href="https://arxiv.org/html/2501.09783v1">Paper protocol</a><a id="workbench-runner" href="https://github.com/CUHKWilliam/GeoManip-release/tree/release/geomanip-demo/omnigibson_experiment">Released runner</a></div>
       </div>
       </div></div>
-    </section>
-
-    <section class="section layout" id="studio" aria-labelledby="studio-title">
-      <div class="section-heading">
-        <p class="eyebrow">Meta-World · MuJoCo</p>
-        <h2 id="studio-title">Manipulation studio</h2>
-        <p>Select any stage to see its RGB frames, part geometry, constraint program and solve or gripper action together.</p>
-      </div>
-      <a id="meta-open" href="#studio">Open the Meta-World workbench</a>
-      <div id="meta-host"></div>
     </section>
 
     <section class="section layout method" id="method" aria-labelledby="method-title">

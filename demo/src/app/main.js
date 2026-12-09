@@ -1,4 +1,4 @@
-import { fridgeConstraints, metaTasks, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=8";
+import { fridgeConstraints, omniTasks, releaseRepository, repository } from "./task-catalog.js?v=8";
 import { bindStageCode, showPython } from "../views/code-view.js";
 import { setSegmentationSource, showStagePerception } from "../views/perception-view.js?v=8";
 import { configureRun, load3D, prepareSolver } from "./run-controller.js?v=16";
@@ -7,7 +7,6 @@ import { loadWorkbench, prepareWorkbench } from "./task-data.js?v=7";
 const $ = (id) => document.getElementById(id);
 const selector = $("omni-source-select");
 let active;
-let platform;
 let workbench;
 let phases = [];
 let selection = 0;
@@ -135,24 +134,20 @@ async function selectTask(task) {
       const intervals = [[.40, 1.10], [1.10, 2.75], [2.75, 4.05], null];
       phases = task.phases.map((phase, index) => ({ ...phase, interval: intervals[index] }));
     } else {
-      const data = await loadWorkbench(task, platform);
+      const data = await loadWorkbench(task, "omni");
       if (request !== selection) return;
       workbench = prepareWorkbench(task, data, repository, sources);
       phases = workbench.stages;
     }
-    $("omni-record-note").textContent = platform === "meta" ?
-      "SAM proposals were regenerated on the recorded RGB. The browser uses registered MuJoCo point clouds and the released costs to solve an illustrative path within the captured workspace." :
-      "Original OmniGibson RGB. Browser costs use reconstructed scene geometry; SAM candidates were regenerated offline. The camera footage is synchronized to the displayed path progress.";
-    const provenance = platform === "meta" ? "Registered MuJoCo geometry and published programs" :
-      "Reconstructed geometry and released GeoManip planner";
+    $("omni-record-note").textContent = "Original OmniGibson RGB. Browser costs use reconstructed scene geometry; SAM candidates were regenerated offline. The camera footage is synchronized to the displayed path progress.";
     const fanuc = workbench?.platform === "fanuc";
     $("fridge-path-note").firstChild.textContent = fanuc ?
-      "FANUC scene follows the saved joint targets. Synchronized RGB shows the original PhysX water simulation. " : provenance + ". ";
+      "3D replays the saved FANUC joint targets. The synchronized Isaac Sim recording shows the physical placement and water flow. " : "Reconstructed geometry and released GeoManip planner. ";
     $("workbench-fetch-credit").hidden = fanuc;
     $("workbench-fanuc-credit").hidden = !fanuc;
     const runner = $("workbench-runner");
     runner.href = fanuc ? "assets/workbench/fanuc-pour/task.json" :
-      `${releaseRepository}${platform === "meta" ? "metaworld_experiment" : "omnigibson_experiment"}`;
+      `${releaseRepository}omnigibson_experiment`;
     runner.textContent = fanuc ? "FANUC plan and provenance" : "Released runner";
     if (fanuc) {
       $("omni-record-note").textContent = "FANUC LR Mate 200iD · Isaac Sim recording. Each stage re-solves the Cartesian path from the saved GeoManip subgoal. After pouring, the arm sets the cup back on the table and retracts. The matching PhysX run measured 543 water particles reaching the plate.";
@@ -176,28 +171,19 @@ async function selectTask(task) {
 
 selector.addEventListener("change", showSource);
 
-function mountPlatform() {
-  const selected = location.hash === "#studio" ? "meta" : "omni";
-  if (platform === selected) return;
-  platform = selected;
-  const current = selected === "meta" ? metaTasks : omniTasks;
-  $("omni-picker").setAttribute("aria-label", selected === "meta" ? "Meta-World task" : "OmniGibson and FANUC tasks");
-  $("omni-stages").setAttribute("aria-label", selected === "meta" ? "Meta-World stages" : "OmniGibson and FANUC stages");
-  $("omni-open").hidden = selected === "omni";
-  $("meta-open").hidden = selected === "meta";
-  $(`${selected}-host`).append($("simulation-workbench"));
-  $("omni-picker").replaceChildren(...current.map((task) => {
+function mountWorkbench() {
+  $("omni-picker").replaceChildren(...omniTasks.map((task) => {
     const button = document.createElement("button");
     button.type = "button";
     button.dataset.id = task.id;
     button.textContent = task.title;
     button.addEventListener("click", () => {
       void selectTask(task);
-      prepareSolver(platform);
+      prepareSolver("omni");
     });
     return button;
   }));
-  void selectTask(current[0]);
+  void selectTask(omniTasks[0]);
 }
 
 async function readAsset(url) {
@@ -205,8 +191,6 @@ async function readAsset(url) {
   if (!response.ok) throw new Error(`Could not load ${url}.`);
   return response.json();
 }
-const initialHost = location.hash === "#studio" ? "meta-host" : "omni-host";
-$(initialHost).append($("simulation-workbench"));
 try {
   [sources, frameSources] = await Promise.all([
     readAsset("assets/omni-source.json"),
@@ -214,12 +198,9 @@ try {
   ]);
   if (!sources.parser || !Array.isArray(frameSources.fridge)) throw new Error("Incomplete demo manifest.");
   setSegmentationSource(sources.parser);
-  mountPlatform();
+  mountWorkbench();
   const prepareStudio = () => {
-    if (["#studio", "#omnigibson"].includes(location.hash)) {
-      mountPlatform();
-      prepareSolver(platform);
-    }
+    if (["#studio", "#omnigibson"].includes(location.hash)) prepareSolver("omni");
   };
   prepareStudio();
   window.addEventListener("hashchange", prepareStudio);

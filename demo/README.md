@@ -1,6 +1,6 @@
 # GeoManip Demo Studio
 
-An executable browser companion to [GeoManip](https://arxiv.org/abs/2501.09783). Explore eight tasks across OmniGibson, Meta-World, and the FANUC Isaac Sim pour. Each Run shows segmentation candidates, the selected geometry, executable constraint code, a live waypoint solve, and the reference RGB synchronized to the displayed path.
+An executable browser companion to [GeoManip](https://arxiv.org/abs/2501.09783). Explore three OmniGibson tasks and the FANUC Isaac Sim pour. Each Run shows segmentation candidates, the selected geometry, executable constraint code, a live waypoint solve, and the reference RGB synchronized to the displayed path.
 
 ## Run locally
 
@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open [OmniGibson](http://127.0.0.1:8765/#omnigibson) or [Meta-World](http://127.0.0.1:8765/#studio), select a task, and press **Run all stages**. The default build uses pinned Pyodide on jsDelivr. For a self-hosted build without browser CDN requests:
+Open the [interactive workbench](http://127.0.0.1:8765/#omnigibson), select a task, and press **Run all stages**. The default build uses pinned Pyodide on jsDelivr. For a self-hosted build without browser CDN requests:
 
 ```bash
 python3 tools/fetch_pyodide.py
@@ -51,6 +51,6 @@ The browser suite uses installed Google Chrome. Install it before running the su
 
 ## Scope and attribution
 
-The browser executes the waypoint solver and 3D demonstration. The camera images are reference recordings. OmniGibson browser tasks use reconstructed geometry because the pinned release lacks the task-specific scene/cache pairs. Meta-World uses registered MuJoCo captures and released cost functions within the captured workspace. Native replay is available for the six documented Meta-World cases. A completed browser Run measures the interactive pipeline and does not enter the paper's benchmark.
+The browser executes the waypoint solver and 3D demonstration. The camera images are reference recordings. OmniGibson browser tasks use reconstructed geometry because the pinned release lacks the task-specific scene/cache pairs. Native replay is available for the six documented Meta-World cases. A completed browser Run measures the interactive pipeline and does not enter the paper's benchmark.
 
 See [architecture](docs/architecture.md), [reproduction](../reproduction/README.md), [provenance and notices](../NOTICE.md), and [verification](docs/verification.md).
