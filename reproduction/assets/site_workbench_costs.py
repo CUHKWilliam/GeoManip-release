@@ -7,7 +7,7 @@ from site_omni_frames import ASSETS
 DEST = ASSETS / "workbench"
 DOWN = [90, 0, 0]
 UPRIGHT = [90, -90, 0]
-ACROSS = [90, 0, 90]
+KNIFE_ACROSS = [180, 0, 90]
 GRIPPER = {"gripper center": [0, 0, 0], "gripper tip": [0, -.073, 0]}
 DIRECTIONS = {"gripper approach": [0, -1, 0]}
 KEYCAP = {"size": [.025, .027, .012], "travel": .002}
@@ -32,16 +32,21 @@ FIXTURES = {
         "start": [.18, .16, .55, 0, 0, 0, 1],
         "fixed": {"knife handle": [.39, .12, .30], "lift target": [.43, .21, .51],
                   "carrot axis": [1, 0, 0], "table normal": [0, 0, 1], "cut point": [.37, .31, .321]},
-        "local": {**GRIPPER, "cutting edge": [-.12, -.035, 0]},
-        "directions": {**DIRECTIONS, "blade axis": [1, 0, 0], "blade normal": [0, 0, 1]},
+        "knife handle width": .022,
+        # In the grasp frame, the flat blade lies in XZ and the edge points along +Z.
+        "local": {**GRIPPER, "cutting edge": [-.12, 0, .039]},
+        "directions": {**DIRECTIONS, "blade axis": [1, 0, 0], "blade normal": [0, 1, 0],
+                       "blade cutting direction": [0, 0, 1]},
     },
 }
 
 PEN_GUIDE = 'np.linalg.norm(get_point_cloud("pen axis") - get_point_cloud("cup normal")) ** 2'
-KNIFE_GUIDE = ('np.dot(get_point_cloud("blade axis"), get_point_cloud("carrot axis")) ** 2'
-               ' + np.dot(get_point_cloud("blade normal"), get_point_cloud("table normal")) ** 2')
 DOWN_GUIDE = '(1 + get_point_cloud("gripper approach")[2]) ** 2'
 KEY_PRESS_GUIDE = 'np.linalg.norm(get_point_cloud("gripper approach") - [0, 0, -1]) ** 2'
+KNIFE_GRASP_GUIDE = (KEY_PRESS_GUIDE
+                    + ' + np.linalg.norm(get_point_cloud("blade axis") - [1, 0, 0]) ** 2')
+KNIFE_GUIDE = ('np.dot(get_point_cloud("blade axis"), get_point_cloud("carrot axis")) ** 2'
+               ' + np.linalg.norm(get_point_cloud("blade cutting direction") + get_point_cloud("table normal")) ** 2')
 
 # title, moving geometry, fixed target, z offset, direction terms, orientation seed
 COSTS = {
@@ -59,10 +64,10 @@ COSTS = {
         [("Press I from above", "gripper tip", "I key", -KEYCAP["travel"], KEY_PRESS_GUIDE, DOWN)],
     ],
     "carrot": [
-        [("Approach the knife handle", "gripper center", "knife handle", 0, DOWN_GUIDE, DOWN)],
-        [("Lift the blade and orient it across the carrot", "gripper center", "lift target", 0, KNIFE_GUIDE, ACROSS)],
-        [("Center the upright blade over the carrot", "cutting edge", "cut point", .09, KNIFE_GUIDE, ACROSS)],
-        [("Lower the blade to the cut point", "cutting edge", "cut point", 0, KNIFE_GUIDE, ACROSS)],
+        [("Approach across the knife handle", "gripper center", "knife handle", 0, KNIFE_GRASP_GUIDE, DOWN)],
+        [("Lift the blade and orient it across the carrot", "gripper center", "lift target", 0, KNIFE_GUIDE, KNIFE_ACROSS)],
+        [("Center the upright blade over the carrot", "cutting edge", "cut point", .09, KNIFE_GUIDE, KNIFE_ACROSS)],
+        [("Keep the cutting edge down at the cut point", "cutting edge", "cut point", 0, KNIFE_GUIDE, KNIFE_ACROSS)],
     ],
 }
 

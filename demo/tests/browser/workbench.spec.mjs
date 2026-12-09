@@ -124,7 +124,7 @@ for (const [route, task, stages] of cases) {
     }
     if (task === "carrot") {
       await expect(page.locator("#fridge-geometry-state")).toHaveText(
-        "Blade tilt from vertical: 0.0° · blade to carrot axis: 90.0°");
+        "Jaw motion to knife axis: 90.0° · Blade tilt from vertical: 0.0° · blade to carrot axis: 90.0°");
     }
     if (task === "pen") {
       expect(evidence.sawSeparateSensor).toBe(true);
@@ -146,7 +146,7 @@ for (const [route, task, stages] of cases) {
   });
 }
 
-for (const task of ["fridge", "pen"]) {
+for (const task of ["fridge", "pen", "carrot"]) {
   test(`${task} waits for each stage and resumes the solved state`, async ({ page }) => {
     await select(page, "#omnigibson", task);
     for (let number = 1; number <= 4; number++) {
@@ -159,6 +159,11 @@ for (const task of ["fridge", "pen"]) {
         await expect(page.locator("#fridge-geometry-state")).toHaveText(
           "Pen tilt from vertical: 0.0° · jaw motion to pen axis: 90.0°");
       }
+      if (task === "carrot") {
+        const orientation = page.locator("#fridge-geometry-state");
+        await expect(orientation).toContainText("Jaw motion to knife axis: 90.0°");
+        if (number >= 2) await expect(orientation).toContainText("Blade tilt from vertical: 0.0°");
+      }
       if (number < 4) await expect(page.getByRole("button", { name: `Run stage ${number + 1}` })).toBeEnabled();
     }
     await expect(page.locator("#fridge-trace-status")).toContainText("Completed 4 stages.");
@@ -169,7 +174,7 @@ for (const task of ["fridge", "pen"]) {
 test("pen stage inspection keeps RGB at the last executed boundary", async ({ page }) => {
   let release3D;
   const waitFor3D = new Promise(resolve => { release3D = resolve; });
-  await page.route("**/views/trajectory-view.js?v=10", async route => {
+  await page.route("**/views/trajectory-view.js?v=11", async route => {
     await waitFor3D;
     await route.continue();
   });

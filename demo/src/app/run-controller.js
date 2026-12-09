@@ -51,7 +51,7 @@ let nextStage = 0;
 let plans = {};
 
 function updateStageControls() {
-  const canStep = stages.length && (!workbench || workbench.fixture.id === "pen");
+  const canStep = stages.length && (!workbench || ["pen", "carrot"].includes(workbench.fixture.id));
   stepButton.hidden = !canStep;
   stepButton.disabled = Boolean(activeRun);
   stepButton.textContent = `Run stage ${nextStage < stages.length ? nextStage + 1 : 1}`;
@@ -161,7 +161,7 @@ function paint(model = {}) {
 function load3D() {
   if (optimizerModule) return optimizerModule;
   $("fridge-3d-message").textContent = "Loading 3D view…";
-  optimizerModule = import("../views/trajectory-view.js?v=10").then(({ createOptimizerView }) => {
+  optimizerModule = import("../views/trajectory-view.js?v=11").then(({ createOptimizerView }) => {
     optimizerView = createOptimizerView(viewport);
     $("fridge-3d-message").hidden = true;
     if (stage && lastModel) optimizerView.show(lastModel);

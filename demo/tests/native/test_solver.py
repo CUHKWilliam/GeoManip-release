@@ -78,6 +78,11 @@ class WorkbenchTest(unittest.TestCase):
                         plan = self.check_path({"type": "workbench-path", "stage": "workbench", "platform": "omni",
                                                 "start": start, "goal": result["goal"]})
                         start = plan["solution"][-1][:7]
+                        if name == "carrot" and number == 1:
+                            grasp = Rotation.from_quat(start[3:7])
+                            np.testing.assert_allclose(grasp.apply(fixture["directions"]["blade axis"]), [1, 0, 0], atol=.01)
+                            np.testing.assert_allclose(grasp.apply(fixture["directions"]["blade normal"]),
+                                                       fixture["fixed"]["table normal"], atol=.01)
                         if number >= 2:
                             poses = np.asarray(plan["solution"])
                             # The lift may rotate the tool. Subsequent trajectories keep its orientation.
@@ -93,6 +98,11 @@ class WorkbenchTest(unittest.TestCase):
                                 normal = rotations.apply(fixture["directions"]["blade normal"])
                                 np.testing.assert_allclose(blade @ fixture["fixed"]["carrot axis"], 0, atol=.01)
                                 np.testing.assert_allclose(normal @ fixture["fixed"]["table normal"], 0, atol=.01)
+                                edge = rotations.apply(fixture["directions"]["blade cutting direction"])
+                                np.testing.assert_allclose(edge, np.broadcast_to([0, 0, -1], edge.shape), atol=.01)
+                                if number == 4:
+                                    tip = poses[-1, :3] + rotations[-1].apply(fixture["local"]["cutting edge"])
+                                    np.testing.assert_allclose(tip, fixture["fixed"]["cut point"], atol=.0001)
                             else:
                                 approaches = rotations.apply(fixture["directions"]["gripper approach"])
                                 np.testing.assert_allclose(approaches, np.broadcast_to([0, 0, -1], approaches.shape), atol=.01)

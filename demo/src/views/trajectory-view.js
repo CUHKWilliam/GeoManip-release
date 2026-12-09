@@ -7,11 +7,10 @@ const cylinderAxis = new THREE.Vector3(0, 1, 0);
 const viewPosition = new THREE.Vector3(1.54, 1.51, 1.59);
 const viewTarget = new THREE.Vector3(.30, .03, .39);
 const orientationOffset = new THREE.Quaternion().setFromAxisAngle(up, -Math.PI / 2);
-// The Fetch mesh approaches along X and its jaws travel along Y. Roll around
-// the approach axis for the pen so the jaws travel across its shaft.
-const penGripperOffset = orientationOffset.clone().multiply(
-  new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2),
-);
+// Roll the Fetch mesh around its approach axis to close across a tool's shaft.
+const crossGripRoll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+const crossGripOffset = orientationOffset.clone().multiply(crossGripRoll);
+const innerPadOffset = .001425;
 const sceneColors = { hinge: 0xf7ae73, trial: 0x91beff, planned: 0x69784f, solution: 0xc7fb6f };
 
 function box(parent, size, center, material) {
@@ -19,6 +18,10 @@ function box(parent, size, center, material) {
   mesh.position.set(...center);
   parent.add(mesh);
   return mesh;
+}
+
+function angleBetweenAxes(a, b) {
+  return THREE.MathUtils.radToDeg(Math.acos(Math.min(1, Math.abs(a.dot(b)))));
 }
 
 function cabinet(scene) {
@@ -160,6 +163,8 @@ function workbenchGeometry(scene, fixture) {
   const metal = material(0xb3bcc6);
   const bright = material(0xc7fb6f);
   let rest;
+  let restOrientation;
+  let handleWidth;
   let openingGuide;
   let penAxis;
   let keycaps;
@@ -203,9 +208,16 @@ function workbenchGeometry(scene, fixture) {
       root.add(penAxis);
       box(moving, [.155, .014, .014], [-.045, 0, 0], bright);
       rest = fixture.fixed["pen grasp"];
+      handleWidth = .014;
     } else {
-      box(moving, [.13, .054, .005], [-.112, -.012, 0], metal);
-      box(moving, [.075, .022, .019], [.005, 0, 0], material(0x303740));
+      handleWidth = fixture["knife handle width"];
+      // Closing at the downward grasp pose preserves the flat resting blade.
+      restOrientation = crossGripRoll;
+      const knife = new THREE.Group();
+      knife.quaternion.copy(restOrientation).invert();
+      box(knife, [.13, .054, .005], [-.112, -.012, 0], metal);
+      box(knife, [.075, handleWidth, .019], [.005, 0, 0], material(0x303740));
+      moving.add(knife);
       const food = new THREE.Mesh(new THREE.CapsuleGeometry(.027, .14, 6, 12), material(0xf48a36));
       food.rotation.z = Math.PI / 2;
       food.position.set(...fixture.fixed["cut point"]);
@@ -215,7 +227,7 @@ function workbenchGeometry(scene, fixture) {
     }
     root.add(moving);
   }
-  return { root, moving, rest, openingGuide, penAxis, keycaps, pivot: [.32, .20, .31] };
+  return { root, moving, rest, restOrientation, handleWidth, openingGuide, penAxis, keycaps, pivot: [.32, .20, .31] };
 }
 
 function disposeFixture(group) {
@@ -342,7 +354,8 @@ export function createOptimizerView(viewport) {
     const doorStart = THREE.MathUtils.degToRad(angle ?? 0);
     door.rotation.z = doorStart;
     const penGrip = Boolean(workbench?.penAxis);
-    const gripperOffset = penGrip ? penGripperOffset : orientationOffset;
+    const handleWidth = workbench?.handleWidth;
+    const gripperOffset = handleWidth ? crossGripOffset : orientationOffset;
     gripper.pose.visible = Boolean(pose) && !workbench?.sensor;
     if (poses?.length && cursor !== undefined) {
       const index = cursor * (poses.length - 1);
@@ -362,8 +375,7 @@ export function createOptimizerView(viewport) {
       orientationFrom.fromArray(pose, 3);
       gripper.pose.quaternion.copy(orientationFrom).multiply(gripperOffset);
     }
-    // The 14 mm pen needs a narrower closed gap than the cabinet handle.
-    gripper.setGap(closing, penGrip ? .008425 : undefined);
+    gripper.setGap(closing, handleWidth ? handleWidth / 2 + innerPadOffset : undefined);
     hand.visible = Boolean(pose && workbench?.sensor);
     if (hand.visible) hand.position.copy(gripper.pose.position);
     if (workbench?.rest) {
@@ -375,7 +387,8 @@ export function createOptimizerView(viewport) {
         workbench.moving.quaternion.copy(orientationFrom);
       } else {
         workbench.moving.position.set(...workbench.rest);
-        workbench.moving.quaternion.identity();
+        if (workbench.restOrientation) workbench.moving.quaternion.copy(workbench.restOrientation);
+        else workbench.moving.quaternion.identity();
       }
     }
     if (workbench?.penAxis) {
@@ -403,18 +416,22 @@ export function createOptimizerView(viewport) {
       const penDirection = positionTo.fromArray(fixture.directions["pen axis"])
         .applyQuaternion(workbench.moving.quaternion);
       const tilt = THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(penDirection.dot(up), -1, 1)));
-      const jawAngle = THREE.MathUtils.radToDeg(Math.acos(
-        Math.min(1, Math.abs(penDirection.dot(gripper.closingDirection(positionFrom))))));
+      const jawAngle = angleBetweenAxes(penDirection, gripper.closingDirection(positionFrom));
       geometryLabel = `Pen tilt from vertical: ${tilt.toFixed(1)}°`;
       if (closing > .5) geometryLabel += ` · jaw motion to pen axis: ${jawAngle.toFixed(1)}°`;
-    } else if (fixture?.id === "carrot" && orientationGuide) {
-      const normalDot = positionTo.fromArray(fixture.directions["blade normal"])
-        .applyQuaternion(workbench.moving.quaternion).dot(up);
-      const tilt = THREE.MathUtils.radToDeg(Math.asin(Math.min(1, Math.abs(normalDot))));
+    } else if (fixture?.id === "carrot" && (orientationGuide || closing > .5)) {
       const direction = positionTo.fromArray(fixture.directions["blade axis"]).applyQuaternion(workbench.moving.quaternion);
-      const carrot = positionFrom.fromArray(fixture.fixed["carrot axis"]);
-      const angle = THREE.MathUtils.radToDeg(Math.acos(Math.min(1, Math.abs(direction.dot(carrot)))));
-      geometryLabel = `Blade tilt from vertical: ${tilt.toFixed(1)}° · blade to carrot axis: ${angle.toFixed(1)}°`;
+      if (closing > .5) {
+        const jawAngle = angleBetweenAxes(direction, gripper.closingDirection(positionFrom));
+        geometryLabel = `Jaw motion to knife axis: ${jawAngle.toFixed(1)}°`;
+      }
+      if (orientationGuide) {
+        const angle = angleBetweenAxes(direction, positionFrom.fromArray(fixture.fixed["carrot axis"]));
+        const normalDot = positionTo.fromArray(fixture.directions["blade normal"])
+          .applyQuaternion(workbench.moving.quaternion).dot(up);
+        const tilt = THREE.MathUtils.radToDeg(Math.asin(Math.min(1, Math.abs(normalDot))));
+        geometryLabel += `${geometryLabel ? " · " : ""}Blade tilt from vertical: ${tilt.toFixed(1)}° · blade to carrot axis: ${angle.toFixed(1)}°`;
+      }
     }
     geometryState.hidden = !geometryLabel;
     if (geometryState.textContent !== geometryLabel) geometryState.textContent = geometryLabel;
